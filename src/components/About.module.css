@@ -36,10 +36,10 @@
 }
 
 .statement {
-  max-width: 16.5ch;
+  max-width: 19ch;
   padding-top: clamp(24px, 6vh, 64px);
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, .85rem + 1.8vw, 2.6rem);
+  font-size: clamp(1.5rem, .7rem + 1.55vw, 2.4rem);
   font-weight: 500;
   line-height: 1.18;
   letter-spacing: -0.025em;

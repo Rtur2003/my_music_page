@@ -123,7 +123,7 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
       [[13, 9, 2], [3, 10], 4, '#fff1df'],
       [[2, 15, 5], [14, 5], 2.4],
       [[-13, 6, 8], [3, 9], 2.2, '#e4edff'],
-      [[4, 4, 17], [14, 2], 2.2],
+      [[0, 4.6, 17], [30, 1.5], 1.5],
     ],
     key: { at: [4.5, 11, 4], power: 1.9, reach: 6.4 },
   });

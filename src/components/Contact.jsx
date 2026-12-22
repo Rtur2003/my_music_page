@@ -80,6 +80,9 @@ export function Footer() {
           <ArrowUp size={15} aria-hidden="true" />
         </a>
       </div>
+      <p className={styles.colophon}>
+        {t('contact.samples')}, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="license noopener">CC BY 3.0</a>
+      </p>
       <p className={styles.colophon}>{t('contact.colophon')}</p>
     </footer>
   );

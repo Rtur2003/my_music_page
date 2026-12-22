@@ -25,10 +25,10 @@
 .topline a, .bottomline a, .bottomline button, .cue button { pointer-events: auto; }
 /* The close-up's caption: the record under the needle, and what you can do with it. */
 .cue { position: absolute; z-index: 3; left: var(--gutter); bottom: clamp(100px, 13vh, 130px); display: grid; justify-items: start; gap: 14px; max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }
-.cue::before { content: ''; position: absolute; z-index: -1; inset: -50vh -60vw -30vh -20vw; background: radial-gradient(closest-side, rgb(11 11 12 / .86) 25%, rgb(11 11 12 / .6) 55%, transparent); pointer-events: none; }
+.cue::before { content: ''; position: absolute; z-index: -1; inset: -34vh -50vw -30vh -20vw; background: radial-gradient(closest-side, rgb(11 11 12 / .95) 38%, rgb(11 11 12 / .7) 62%, transparent); pointer-events: none; }
 .cueState { font-size: 14px; font-weight: 600; }
 .cueTitle { font-family: var(--font-display); font-size: clamp(38px, 4.6vw, 76px); font-weight: 800; font-stretch: 110%; line-height: .95; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
-.cueFacts { font-size: 14px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.cueFacts { font-size: 14px; color: rgb(241 241 239 / .84); font-variant-numeric: tabular-nums; }
 .cueActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 8px; }
 .swap { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; font-size: 14px; }
 .swap:hover { color: var(--color-text-muted); }
