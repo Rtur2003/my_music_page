@@ -15,3 +15,14 @@ export function whenIdle(start) {
     else window.clearTimeout(handle);
   };
 }
+
+let supported;
+// Asked before anything heavy is downloaded.
+export function supports3D() {
+  if (supported === undefined) {
+    const context = document.createElement('canvas').getContext('webgl2');
+    supported = Boolean(context);
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return supported;
+}

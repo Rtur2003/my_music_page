@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import * as sampler from '../player/piano';
-import { whenIdle } from '../three/whenIdle';
+import { supports3D, whenIdle } from '../three/whenIdle';
 import { keyForCode, noteName, shiftOctave } from '../three/keyboard';
 import styles from './About.module.css';
 
@@ -37,6 +37,7 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
     let cancel = () => {};
 
     const build = async () => {
+      if (!supports3D()) return onFail();
       try {
         const { createPiano } = await import('../three/piano');
         if (gone) return;

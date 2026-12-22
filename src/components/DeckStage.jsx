@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { whenIdle } from '../three/whenIdle';
+import { supports3D, whenIdle } from '../three/whenIdle';
 import styles from './Hero.module.css';
 
 // The hero's 3D turntable. The page works without it: the sleeve and record in the
@@ -15,6 +15,7 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
   useEffect(() => {
     let gone = false;
     const cancel = whenIdle(async () => {
+      if (!supports3D()) return latest.current.onFail();
       try {
         const { createDeck } = await import('../three/deck');
         if (gone) return;

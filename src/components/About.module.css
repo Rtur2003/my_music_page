@@ -30,9 +30,8 @@
 
 /* No walking round: the keyboard stands under the statement. */
 @media (prefers-reduced-motion: reduce) {
-  .sceneFrame { position: relative; order: 3; height: min(70svh, 640px); margin: 40px calc(var(--gutter) * -1) 0; }
+  .sceneFrame { position: relative; order: 3; height: min(70svh, 640px); margin: 24px calc(var(--gutter) * -1) 0; mask-image: linear-gradient(transparent, #000 22%, #000 82%, transparent); }
   .about[data-scene='flat'] .sceneFrame { display: none; }
-  .play { order: 4; }
 }
 
 .statement {
@@ -64,6 +63,11 @@
 }
 .play::before { content: ''; position: absolute; z-index: -1; inset: -90px calc(var(--gutter) * -1) -120px; background: linear-gradient(transparent, rgb(11 11 12 / .88) 60%); pointer-events: none; }
 .about[data-scene='deep'][data-seated] .play { opacity: 1; visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  .play { position: relative; inset: auto; order: 4; margin: 20px 0 40px; }
+  .play::before { display: none; }
+  .about:not([data-scene='deep']) .play { display: none; }
+}
 .play p { color: var(--color-text-muted); }
 .play strong { color: var(--color-text); font-weight: 600; }
 .byTouch { display: none; }
