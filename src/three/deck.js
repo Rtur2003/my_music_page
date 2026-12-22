@@ -237,11 +237,13 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     return null;
   };
   const angleAt = ({ x, y }) => (Math.atan2(-y, x) * 180) / Math.PI;
+  let fader = FADER.y;
   const setFader = (y) => {
     let share = Math.min(Math.max((y - FADER.y) / FADER.reach, -1), 1);
     if (Math.abs(share) < 0.06) share = 0; // the notch at zero
+    fader = FADER.y + share * FADER.reach;
     pitch = 1 - share * 0.08;
-    faderKnob.position.z = (-(FADER.y + share * FADER.reach)) / 100;
+    faderKnob.position.z = -fader / 100;
   };
 
   const down = (event) => {
@@ -250,7 +252,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     const kind = partAt(spot, event.pointerType !== 'mouse');
     if (!kind) return;
     canvas.setPointerCapture(event.pointerId);
-    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, x: event.clientX, y: event.clientY, moved: 0, since: performance.now() };
+    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader };
     if (kind === 'fader') setFader(spot.low.y);
     if (kind !== 'record') event.preventDefault();
     canvas.style.cursor = 'grabbing';
@@ -297,6 +299,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   };
   // The browser took the gesture over for scrolling: never a tap.
   const cancel = () => {
+    if (hold?.kind === 'fader') setFader(hold.fader);
     hold = null;
     stage.invalidate();
   };
