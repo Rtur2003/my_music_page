@@ -1,5 +1,6 @@
 import {
-  AgXToneMapping, BackSide, BoxGeometry, BufferAttribute, Color, DirectionalLight, Mesh, MeshBasicMaterial, PCFShadowMap,
+  AgXToneMapping, BackSide, BoxGeometry, BufferAttribute, CanvasTexture, CircleGeometry, Color,
+  DirectionalLight, FrontSide, Mesh, MeshStandardMaterial, MeshBasicMaterial, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -142,6 +143,45 @@ export function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, up
   };
 }
 
+// A pool of light on a dark floor, with the soft dark patch an object leaves under itself.
+// `draw(ctx)` fills the footprint, in scene units around the circle's centre.
+export function lightPool({ radius, color, at, softness, draw }) {
+  const size = 512;
+  const paint = (background, work) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, size, size);
+    work(ctx);
+    return new CanvasTexture(canvas);
+  };
+  const alphaMap = paint('#000', (ctx) => {
+    const pool = ctx.createRadialGradient(size / 2, size / 2, size * 0.06, size / 2, size / 2, size / 2);
+    [[0, 255], [0.35, 190], [0.6, 96], [0.82, 28], [1, 0]].forEach(([stop, level]) => pool.addColorStop(stop, `rgb(${level} ${level} ${level})`));
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, 0, size, size);
+  });
+  const map = paint('#fff', (ctx) => {
+    ctx.translate(size / 2, size / 2);
+    ctx.scale(size / 2 / radius, size / 2 / radius);
+    ctx.fillStyle = 'rgb(0 0 0 / .62)';
+    for (const [blur, alpha] of [[softness, 1], [softness / 3, 0.75]]) {
+      ctx.filter = `blur(${blur}px)`;
+      ctx.globalAlpha = alpha;
+      draw(ctx);
+    }
+  });
+  const mesh = new Mesh(
+    new CircleGeometry(radius, 72),
+    new MeshStandardMaterial({ color, map, aoMap: map, alphaMap, roughness: 0.92, transparent: true, depthWrite: false, envMapIntensity: 0.5 }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(...at);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 // Mesh and material lookups by the names given in Blender.
 export function catalogue(root) {
   const nodes = {};
@@ -150,6 +190,7 @@ export function catalogue(root) {
     nodes[node.name] ??= node;
     if (node.isMesh) {
       materials[node.material.name] ??= node.material;
+      node.material.side = FrontSide; // Blender marks closed solids as double-sided
       node.castShadow = true;
       node.receiveShadow = true;
       if (node.isInstancedMesh) node.frustumCulled = false;

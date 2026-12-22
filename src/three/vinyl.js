@@ -50,7 +50,9 @@ if (uLive > 0.001) {
   float r = length(vRecord.xz);
   float ring = clamp((1.455 - r) / 0.83, 0.0, 0.9999) * 34.0;
   float level = texture2D(uBands, vec2((floor(ring) + 0.5) / 34.0, 0.5)).r * uLive;
-  float body = smoothstep(0.42, 0.08, abs(fract(ring) - 0.5));
+  // Far away the rings are thinner than a pixel; fade them before they shimmer.
+  float clear = 1.0 - smoothstep(0.16, 0.5, fwidth((1.455 - r) / 0.83 * 34.0));
+  float body = clear * smoothstep(0.42, 0.08, abs(fract(ring) - 0.5));
   float turn = atan(vRecord.z, vRecord.x) / 6.2831853 + 0.5;
   float arc = fract(turn * 3.0 - floor(ring) * 0.38197 * 3.0);
   float sweep = (0.35 + level * 1.5) * 3.0 / 6.2831853;

@@ -19,9 +19,12 @@
 .scene { display: block; width: 100%; height: 100%; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .hero[data-scene='deep'] .sceneFrame { opacity: 1; pointer-events: auto; }
 .hero[data-scene='deep'] .recordStage { opacity: 0; pointer-events: none; animation: none; transition: opacity .7s ease; }
+/* Text lies over the deck: only its links and buttons may catch the pointer. */
+.topline, .bottomline, .cue { pointer-events: none; }
+.topline a, .bottomline a, .bottomline button, .cue button { pointer-events: auto; }
 /* The close-up's caption: the record under the needle, and what you can do with it. */
 .cue { position: absolute; z-index: 3; left: var(--gutter); bottom: calc(clamp(56px, 11vh, 120px) + var(--dock, 0px)); display: grid; justify-items: start; gap: 14px; max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }
-.cue::before { content: ''; position: absolute; z-index: -1; inset: -50vh -60vw -30vh -20vw; background: radial-gradient(closest-side, rgb(11 11 12 / .94) 30%, rgb(11 11 12 / .72) 55%, transparent); pointer-events: none; }
+.cue::before { content: ''; position: absolute; z-index: -1; inset: -50vh -60vw -30vh -20vw; background: radial-gradient(closest-side, rgb(11 11 12 / .86) 25%, rgb(11 11 12 / .6) 55%, transparent); pointer-events: none; }
 .cueState { font-size: 14px; font-weight: 600; }
 .cueTitle { font-family: var(--font-display); font-size: clamp(38px, 4.6vw, 76px); font-weight: 800; font-stretch: 110%; line-height: .95; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
 .cueFacts { font-size: 14px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
@@ -86,6 +89,8 @@
   .recordStage { width: 84vw; right: -34vw; top: 33%; }
   .recordLabel { gap: 3px; }
   .recordLabel i { margin-top: 3px; width: 5px; height: 5px; }
+  /* The transport bar takes the last line's place. */
+  :global(html[data-dock]) .explore { display: none; }
   .bottomline { flex-wrap: wrap; gap: 14px 22px; }
   .bottomline p { width: 100%; max-width: 30ch; font-size: 16px; margin-bottom: 4px; }
   .listen, .explore { font-size: 14px; gap: 10px; }

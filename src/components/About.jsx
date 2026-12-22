@@ -1,7 +1,9 @@
+import { useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
 import { useReleases } from '../data/ReleasesContext';
 import { yearRange } from '../data/music-catalog';
+import PianoStage from './PianoStage';
 import styles from './About.module.css';
 
 // One statement and the liner notes beside it. Release count and years come
@@ -15,6 +17,8 @@ function yearSpan(releases) {
 }
 
 export default function About() {
+  const rootRef = useRef(null);
+  const [scene, setScene] = useState('flat');
   const { lang } = useTranslation();
   const en = lang === 'en';
   const { releases } = useReleases();
@@ -38,7 +42,10 @@ export default function About() {
       ];
 
   return (
-    <section id="about" className={`${styles.about} defer-render`} aria-labelledby="about-heading">
+    <section id="about" ref={rootRef} className={styles.about} data-scene={scene} aria-labelledby="about-heading">
+      <div className={styles.runway} data-runway>
+      <div className={styles.frame}>
+      {scene !== 'none' && <PianoStage rootRef={rootRef} lang={lang} onScene={setScene} />}
       <div className={`section-head ${styles.head}`}>
         <h2 id="about-heading">{en ? 'About' : 'Hakkımda'}</h2>
         <span>Hasan Arthur Altuntaş</span>
@@ -48,6 +55,8 @@ export default function About() {
           ? 'I rework music from games and films for piano and orchestra, and write my own pieces. Away from the piano I build open-source software that works with sound.'
           : 'Oyun ve film müziklerini piyano ve orkestra için yeniden düzenliyor, kendi parçalarımı yazıyorum. Piyanonun başında olmadığım zamanlarda sesle çalışan açık kaynak yazılımlar geliştiriyorum.'}
       </p>
+      </div>
+      </div>
       <dl className={styles.notes}>
         {notes.map(([term, value]) => (
           <div key={term}>

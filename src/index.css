@@ -149,7 +149,9 @@ section { position: relative; }
   contain-intrinsic-size: auto 1000px;
 }
 
-:root { --gutter: clamp(20px, 6vw, 96px); }
+:root { --gutter: clamp(20px, 6vw, 96px); --dock: 0px; }
+/* Set while the transport bar is open (Player.jsx). */
+html[data-dock] { --dock: 72px; }
 
 /* Every section opens the same way: a hairline, its name, and a live fact on the
    right. One system down the whole page instead of a new look per section. */

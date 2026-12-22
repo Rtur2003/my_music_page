@@ -88,7 +88,7 @@ export default function Player() {
 
   // While the transport is open, pinned layouts keep their last line above it.
   useEffect(() => {
-    document.documentElement.style.setProperty('--dock', onDeck ? '72px' : '0px');
+    document.documentElement.toggleAttribute('data-dock', Boolean(onDeck));
   }, [onDeck]);
 
   const onDisc = () => (onDeck ? toggle() : play(shown));

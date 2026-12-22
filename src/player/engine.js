@@ -1,3 +1,4 @@
+import { sharedContext } from './context';
 import { keyLevels } from './spectrum';
 
 // The page's own turntable: plays a release's 30-second Apple preview through
@@ -34,13 +35,9 @@ function element() {
 
 // Must run inside the click that starts playback (autoplay policy).
 function connect() {
-  if (context) {
-    if (context.state === 'suspended') context.resume();
-    return;
-  }
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return;
-  context = new AudioContext();
+  const shared = sharedContext();
+  if (context || !shared) return;
+  context = shared;
   analyser = context.createAnalyser();
   analyser.fftSize = 2048;
   analyser.smoothingTimeConstant = 0.8;

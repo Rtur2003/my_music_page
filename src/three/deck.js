@@ -1,11 +1,11 @@
 import {
-  BoxGeometry, CanvasTexture, CircleGeometry, Mesh, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
+  BoxGeometry, Mesh, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
   SpotLight, Vector2, Vector3,
 } from 'three';
 import * as engine from '../player/engine';
 import modelUrl from './models/turntable.glb.gz?url';
 import shadeUrl from './models/turntable-ao.webp?url';
-import { catalogue, createStage, loadModel, shade, smooth } from './stage';
+import { catalogue, createStage, lightPool, loadModel, shade, smooth } from './stage';
 import { coverTexture, labelTexture, shadeTexture } from './artwork';
 import { vinylMaterial } from './vinyl';
 import {
@@ -29,25 +29,6 @@ const SHOTS = {
   },
 };
 
-function floor() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  const pool = ctx.createRadialGradient(128, 128, 20, 128, 128, 128);
-  pool.addColorStop(0, '#fff');
-  pool.addColorStop(0.45, '#8a8a8a');
-  pool.addColorStop(1, '#000');
-  ctx.fillStyle = pool;
-  ctx.fillRect(0, 0, 256, 256);
-  const material = new MeshStandardMaterial({
-    color: '#131315', roughness: 0.6, transparent: true, alphaMap: new CanvasTexture(canvas), envMapIntensity: 0.5,
-  });
-  const mesh = new Mesh(new CircleGeometry(6.4, 64), material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost }) {
   const [model, contact] = await Promise.all([loadModel(modelUrl), shadeTexture(shadeUrl)]);
   const { nodes, materials } = catalogue(model);
@@ -60,6 +41,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   vinylMesh.material = vinyl.material;
   labelMesh.material = new MeshStandardMaterial({ name: 'label', color: '#e9e8e4', roughness: 0.68 });
   for (const name of ['plinth', 'platter', 'alu']) materials[name].envMapIntensity = 1.1;
+  Object.assign(materials.chrome, { envMapIntensity: 1.8, roughness: 0.15 });
 
   const stage = createStage(canvas, {
     exposure: 1.32,
@@ -79,9 +61,10 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   shade(model, contact, { left: -1.8, right: 2.73, near: 1.77, far: -1.76 }, ['plinth', 'black', 'alu']);
   scene.add(model);
 
-  const ground = floor();
-  ground.position.set(0.3, -1.32, -0.4);
-  scene.add(ground);
+  scene.add(lightPool({
+    radius: 6.6, color: '#202024', at: [0.3, -1.32, -0.4], softness: 13,
+    draw: (ctx) => ctx.fillRect(-2.06, -1.32, 4.45, 3.44),
+  }));
 
   const card = new MeshStandardMaterial({ color: '#17151b', roughness: 0.7 });
   const cover = new MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.42 });
@@ -211,7 +194,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     eye.set(mix(0, 0), mix(0, 1) + Math.sin(t * Math.PI) * 0.6, mix(0, 2));
     target.set(mix(1, 0), mix(1, 1), mix(1, 2));
     // Wide windows see more table, narrow ones step back so the deck still fits.
-    const fit = camera.aspect > 0.95 ? Math.max(1, 1.62 / camera.aspect) : Math.max(1, 0.5 / camera.aspect);
+    const fit = camera.aspect > 0.95 ? Math.max(1, 1.62 / camera.aspect) : Math.max(1, 0.535 / camera.aspect);
     eye.sub(target).multiplyScalar(1 + (fit - 1) * (1 - t)).add(target);
     camera.position.copy(eye);
     camera.lookAt(target);
@@ -222,22 +205,25 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     }
   }
 
-  // ---- Hands on the deck. Everything reachable lies near one plane, so a ray against
-  // that plane is enough; there is no need to test two hundred thousand triangles.
+  // ---- Hands on the deck. Everything reachable lies on one of two levels, the record or
+  // the plinth, so two planes are enough; no need to test two hundred thousand triangles.
   const ray = new Raycaster();
-  const plane = new Plane(new Vector3(0, 1, 0), -0.24);
+  const recordLevel = new Plane(new Vector3(0, 1, 0), -0.24);
+  const plinthLevel = new Plane(new Vector3(0, 1, 0), -0.03);
   const point = new Vector3();
   const pointer = new Vector2();
   const locate = (event) => {
     const box = canvas.getBoundingClientRect();
     pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
     ray.setFromCamera(pointer, camera);
-    if (!ray.ray.intersectPlane(plane, point)) return null;
-    return { x: point.x * 100, y: -point.z * 100 };
+    if (!ray.ray.intersectPlane(recordLevel, point)) return null;
+    const spot = { x: point.x * 100, y: -point.z * 100 };
+    ray.ray.intersectPlane(plinthLevel, point);
+    return { ...spot, low: { x: point.x * 100, y: -point.z * 100 } };
   };
   const partAt = (spot, touch) => {
     if (!spot) return null;
-    const { x, y } = spot;
+    const { x, y, low } = spot;
     const slack = touch ? 10 : 0;
     const tip = [198.2 + 230 * Math.sin(position.yaw), 83.5 - 230 * Math.cos(position.yaw)];
     // Distance to the outer half of the arm: the headshell and the tube beside it.
@@ -245,8 +231,8 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     const span = [tip[0] - from[0], tip[1] - from[1]];
     const along = Math.min(Math.max(((x - from[0]) * span[0] + (y - from[1]) * span[1]) / (span[0] ** 2 + span[1] ** 2), 0), 1.08);
     if (Math.hypot(x - from[0] - span[0] * along, y - from[1] - span[1] * along) < 15 + slack) return 'arm';
-    if (Math.abs(x + 148.5) < 24 + slack && Math.abs(y + 150.5) < 21 + slack) return 'press';
-    if (Math.abs(x - FADER.x) < 15 + slack && Math.abs(y - FADER.y) < 62) return 'fader';
+    if (Math.abs(low.x + 148.5) < 24 + slack && Math.abs(low.y + 150.5) < 21 + slack) return 'press';
+    if (Math.abs(low.x - FADER.x) < 15 + slack && Math.abs(low.y - FADER.y) < 62) return 'fader';
     if (Math.hypot(x, y) < 166) return 'record';
     return null;
   };
@@ -265,7 +251,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     if (!kind) return;
     canvas.setPointerCapture(event.pointerId);
     hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, x: event.clientX, y: event.clientY, moved: 0, since: performance.now() };
-    if (kind === 'fader') setFader(spot.y);
+    if (kind === 'fader') setFader(spot.low.y);
     if (kind !== 'record') event.preventDefault();
     canvas.style.cursor = 'grabbing';
     stage.invalidate();
@@ -290,7 +276,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     } else if (hold.kind === 'arm') {
       hold.yaw = yawTowards(spot.x, spot.y);
     } else if (hold.kind === 'fader') {
-      setFader(spot.y);
+      setFader(spot.low.y);
     }
     stage.invalidate();
   };
