@@ -6,6 +6,7 @@ import { useTranslation } from '../i18n/LanguageContext';
 import { artistProfile, coverArt, yearRange } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
 import { usePlayer } from '../player/PlayerContext';
+import { useScene } from '../three/useScene';
 import DeckStage from './DeckStage';
 import Turntable from './Turntable';
 import styles from './Hero.module.css';
@@ -22,8 +23,7 @@ export default function Hero() {
   const rootRef = useRef(null);
   const progress = useRef(0);
   const deckRef = useRef(null);
-  // 'flat': the drawn record; 'deep': the 3D deck has taken over; 'none': no WebGL here.
-  const [scene, setScene] = useState('flat');
+  const { scene, attempt, ready, fail, lose } = useScene();
   const [picked, setPicked] = useState(0);
   const { lang } = useTranslation();
   const english = lang === 'en';
@@ -130,14 +130,16 @@ export default function Hero() {
       <div className={styles.sceneFrame} aria-hidden="true">
         {scene !== 'none' && (
           <DeckStage
+            key={attempt}
             record={record}
             progress={progress}
             beatTarget={rootRef}
             onTap={() => play(onDeck)}
             onDrop={drop}
             onPark={park}
-            onReady={(deck) => { deckRef.current = deck; setScene('deep'); }}
-            onFail={() => { deckRef.current = null; setScene('none'); }}
+            onReady={(deck) => { deckRef.current = deck; ready(); }}
+            onFail={() => { deckRef.current = null; fail(); }}
+            onLost={() => { deckRef.current = null; lose(); }}
           />
         )}
       </div>

@@ -7,7 +7,7 @@ import styles from './About.module.css';
 
 // The grand piano behind the statement. Scrolling walks around it and ends at the
 // keyboard, where it can be played: by pointer, by touch, or from the computer keyboard.
-export default function PianoStage({ rootRef, lang, onScene }) {
+export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
   const en = lang === 'en';
   const canvasRef = useRef(null);
   const pianoRef = useRef(null);
@@ -33,7 +33,7 @@ export default function PianoStage({ rootRef, lang, onScene }) {
     const root = rootRef.current;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let gone = false;
-    let progress = calm ? 1 : 0;
+    let progress = calm ? 1 : -1;
     let cancel = () => {};
 
     const build = async () => {
@@ -43,16 +43,16 @@ export default function PianoStage({ rootRef, lang, onScene }) {
         const piano = await createPiano(canvas, {
           onPress: (key, velocity) => hands.current.press(key, velocity),
           onRelease: (key) => hands.current.release(key),
-          onLost: () => onScene('none'),
+          onLost,
           mirror: window.matchMedia('(min-width: 801px)').matches ? 1024 : 512,
         });
         if (gone) return piano.dispose();
         pianoRef.current = piano;
-        piano.scrollTo(progress);
+        piano.scrollTo(Math.max(progress, 0));
         await piano.ready();
-        if (!gone) onScene('deep');
+        if (!gone) onReady();
       } catch {
-        if (!gone) onScene('none');
+        if (!gone) onFail();
       }
     };
     // Two screens ahead is early enough to be ready, and late enough not to cost the first load.
@@ -89,7 +89,7 @@ export default function PianoStage({ rootRef, lang, onScene }) {
       pianoRef.current?.dispose();
       pianoRef.current = null;
     };
-  }, [rootRef, onScene]);
+  }, [rootRef, onReady, onFail, onLost]);
 
   // Typing plays only after the visitor asks for it, and only while the piano is on screen:
   // a page must not take over single keys on its own (WCAG 2.1.4).

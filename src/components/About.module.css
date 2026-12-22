@@ -62,6 +62,7 @@
   visibility: hidden;
   transition: opacity .5s ease, visibility 0s .5s, bottom .6s var(--ease-out-expo);
 }
+.play::before { content: ''; position: absolute; z-index: -1; inset: -90px calc(var(--gutter) * -1) -120px; background: linear-gradient(transparent, rgb(11 11 12 / .88) 60%); pointer-events: none; }
 .about[data-scene='deep'][data-seated] .play { opacity: 1; visibility: visible; transition-delay: 0s; }
 .play p { color: var(--color-text-muted); }
 .play strong { color: var(--color-text); font-weight: 600; }

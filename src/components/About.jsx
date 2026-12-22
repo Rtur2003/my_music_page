@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
 import { useReleases } from '../data/ReleasesContext';
 import { yearRange } from '../data/music-catalog';
+import { useScene } from '../three/useScene';
 import PianoStage from './PianoStage';
 import styles from './About.module.css';
 
@@ -18,7 +19,7 @@ function yearSpan(releases) {
 
 export default function About() {
   const rootRef = useRef(null);
-  const [scene, setScene] = useState('flat');
+  const { scene, attempt, ready, fail, lose } = useScene();
   const { lang } = useTranslation();
   const en = lang === 'en';
   const { releases } = useReleases();
@@ -45,7 +46,7 @@ export default function About() {
     <section id="about" ref={rootRef} className={styles.about} data-scene={scene} aria-labelledby="about-heading">
       <div className={styles.runway} data-runway>
       <div className={styles.frame}>
-      {scene !== 'none' && <PianoStage rootRef={rootRef} lang={lang} onScene={setScene} />}
+      {scene !== 'none' && <PianoStage key={attempt} rootRef={rootRef} lang={lang} onReady={ready} onFail={fail} onLost={lose} />}
       <div className={`section-head ${styles.head}`}>
         <h2 id="about-heading">{en ? 'About' : 'Hakkımda'}</h2>
         <span>Hasan Arthur Altuntaş</span>

@@ -4,12 +4,12 @@ import styles from './Hero.module.css';
 
 // The hero's 3D turntable. The page works without it: the sleeve and record in the
 // HTML stay until the scene has its first frame, and stay for good where WebGL is missing.
-export default function DeckStage({ record, progress, beatTarget, onTap, onDrop, onPark, onReady, onFail }) {
+export default function DeckStage({ record, progress, beatTarget, onTap, onDrop, onPark, onReady, onFail, onLost }) {
   const canvasRef = useRef(null);
   const deckRef = useRef(null);
   const latest = useRef({});
   useEffect(() => {
-    latest.current = { record, onTap, onDrop, onPark, onReady, onFail };
+    latest.current = { record, onTap, onDrop, onPark, onReady, onFail, onLost };
   });
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
           onDrop: (at) => latest.current.onDrop(at),
           onPark: () => latest.current.onPark(),
           onBeat: (beat) => beatTarget.current?.style.setProperty('--beat', beat.toFixed(3)),
-          onLost: () => latest.current.onFail(),
+          onLost: () => latest.current.onLost(),
         });
         if (gone) return deck.dispose();
         deckRef.current = deck;
@@ -31,8 +31,8 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
         if (gone) return;
         deck.scrollTo(progress.current);
         latest.current.onReady(deck);
-      } catch (error) {
-        if (!gone) latest.current.onFail(error);
+      } catch {
+        if (!gone) latest.current.onFail();
       }
     });
     return () => {

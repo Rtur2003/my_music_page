@@ -5,7 +5,8 @@
   position: sticky;
   top: min(0px, calc(100svh - 640px));
   height: max(640px, 100svh);
-  padding: clamp(105px, 14vh, 155px) var(--gutter) calc(50px + var(--dock, 0px));
+  /* The bottom margin leaves room for the transport bar, so pressing play moves nothing. */
+  padding: clamp(105px, 14vh, 155px) var(--gutter) 92px;
   overflow: clip;
   isolation: isolate;
   display: flex;
@@ -23,7 +24,7 @@
 .topline, .bottomline, .cue { pointer-events: none; }
 .topline a, .bottomline a, .bottomline button, .cue button { pointer-events: auto; }
 /* The close-up's caption: the record under the needle, and what you can do with it. */
-.cue { position: absolute; z-index: 3; left: var(--gutter); bottom: calc(clamp(56px, 11vh, 120px) + var(--dock, 0px)); display: grid; justify-items: start; gap: 14px; max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }
+.cue { position: absolute; z-index: 3; left: var(--gutter); bottom: clamp(100px, 13vh, 130px); display: grid; justify-items: start; gap: 14px; max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }
 .cue::before { content: ''; position: absolute; z-index: -1; inset: -50vh -60vw -30vh -20vw; background: radial-gradient(closest-side, rgb(11 11 12 / .86) 25%, rgb(11 11 12 / .6) 55%, transparent); pointer-events: none; }
 .cueState { font-size: 14px; font-weight: 600; }
 .cueTitle { font-family: var(--font-display); font-size: clamp(38px, 4.6vw, 76px); font-weight: 800; font-stretch: 110%; line-height: .95; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
