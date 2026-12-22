@@ -31,7 +31,7 @@ npm test         # vitest: player, tonearm, keyboard, catalog, Worker, SEO
 - **Cost.** Frames are drawn only when something moves, scenes pause off-screen, and slow devices get a lower resolution. If the graphics card drops a scene, `useScene.js` rebuilds it twice before it settles for the plain page.
 - **Reduced motion.** No camera moves and no spinning; everything stays playable.
 - **Pure logic.** `deckMotion.js`, `keyboard.js` and `src/player/spectrum.js` hold the maths without three.js, so the tests need no browser.
-- **CSP.** The policy allows no WebAssembly, so the models are decoded by meshoptimizer's JavaScript decoder.
+- **CSP.** The policy allows no WebAssembly, so the models are decoded by meshoptimizer's JavaScript decoder, in a worker.
 
 ### Rebuilding the models
 

@@ -114,7 +114,7 @@ function lidMirror(lid, size) {
 export async function createPiano(canvas, { onPress, onRelease, onLost, mirror = 1024 } = {}) {
   const [model, contact] = await Promise.all([loadModel(modelUrl), shadeTexture(shadeUrl)]);
   const { nodes, materials } = catalogue(model);
-  const stage = createStage(canvas, {
+  const stage = await createStage(canvas, {
     exposure: 1.2,
     onLost,
     update,
@@ -311,7 +311,7 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
       scroll = progress;
       stage.invalidate();
     },
-    ready: () => stage.renderer.compileAsync(scene, camera),
+    ready: () => stage.ready(mirrored ? [mirrored.getRenderTarget()] : []),
     // Where a key is on screen, in CSS pixels: used to check the hit areas.
     locateKey(key) {
       const { x0, x1, z0, z1 } = boxes[key];

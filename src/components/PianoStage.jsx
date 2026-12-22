@@ -78,12 +78,19 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
       pianoRef.current?.scrollTo(progress);
     };
     const onScroll = () => { frame ||= requestAnimationFrame(walk); };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    // Reading the layout costs time, so listen only while the section is around.
+    const around = new IntersectionObserver((entries) => {
+      if (entries.at(-1).isIntersecting) window.addEventListener('scroll', onScroll, { passive: true });
+      else window.removeEventListener('scroll', onScroll);
+      onScroll();
+    }, { rootMargin: '30% 0px' });
+    around.observe(root);
     walk();
     return () => {
       gone = true;
       cancel();
       near.disconnect();
+      around.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
       sampler.releaseAll();

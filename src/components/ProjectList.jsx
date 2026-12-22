@@ -75,8 +75,9 @@ export default function ProjectList() {
             panels.forEach((panel, index) => {
               const start = index === 0 ? 0 : index * 1.2 - 0.4;
               // The record leaves its sleeve while the panel is on screen.
-              timeline.fromTo(panel.querySelector(`.${styles.panelDisc}`),
-                { xPercent: 4, rotation: 0 }, { xPercent: 40, rotation: 220, duration: index === 2 ? 1.3 : 1.7, ease: 'none' }, start);
+              const drift = { duration: index === 2 ? 1.3 : 1.7, ease: 'none' };
+              timeline.fromTo(panel.querySelector(`.${styles.panelDisc}`), { xPercent: 4 }, { xPercent: 40, ...drift }, start)
+                .fromTo(panel.querySelector(`.${styles.panelMark}`), { rotation: 0 }, { rotation: 220, ...drift }, start);
               if (index === 0) return;
               timeline.to(panels[index - 1], { autoAlpha: 0, duration: 0.65 }, start)
                 .fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.65 }, start)
@@ -106,7 +107,9 @@ export default function ProjectList() {
             [...railRef.current.children].forEach((panel) => {
               const along = () => ({ trigger: panel, start: 'top bottom', end: 'bottom top', scrub: true });
               gsap.fromTo(panel.querySelector(`.${styles.panelDisc}`),
-                { xPercent: 6, rotation: 0 }, { xPercent: 34, rotation: 200, ease: 'none', scrollTrigger: along() });
+                { xPercent: 6 }, { xPercent: 34, ease: 'none', scrollTrigger: along() });
+              gsap.fromTo(panel.querySelector(`.${styles.panelMark}`),
+                { rotation: 0 }, { rotation: 200, ease: 'none', scrollTrigger: along() });
               gsap.fromTo(panel.querySelector(`.${styles.artwork}`),
                 { rotation: 6, yPercent: 10 }, { rotation: -5, yPercent: -8, ease: 'none', scrollTrigger: along() });
             });
@@ -162,7 +165,7 @@ export default function ProjectList() {
           {featured.map((track) => (
             <article key={track.id} className={styles.panel}>
               <div className={styles.artwork}>
-                <span className={styles.panelDisc} aria-hidden="true" />
+                <span className={styles.panelDisc} aria-hidden="true"><span className={styles.panelMark} /></span>
                 <img
                   src={coverArt(track, true)}
                   srcSet={`${coverArt(track)} 300w, ${coverArt(track, true)} 640w`}

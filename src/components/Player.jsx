@@ -56,26 +56,39 @@ export default function Player() {
   const latest = useReleases().releases[0];
   const deckRef = useRef(null);
   const cardRef = useRef(null);
+  const turnRef = useRef(null);
   const { lang } = useTranslation();
   const en = lang === 'en';
   const shown = release ?? latest;
   const onDeck = release && mode === 'deck';
 
   useEffect(() => {
+    const hero = document.getElementById('hero');
     let frame = 0;
+    let heroHeight = hero?.offsetHeight ?? 0;
     const paint = () => {
       frame = 0;
       const deck = deckRef.current;
       if (!deck) return;
-      deck.style.setProperty('--scroll-turn', `${window.scrollY * 0.18}deg`);
       // The hero has its own turntable: the small record appears once that one is gone.
-      const hero = document.getElementById('hero')?.offsetHeight ?? window.innerHeight;
-      deck.toggleAttribute('data-away', window.scrollY > hero - window.innerHeight * 0.4);
+      const away = window.scrollY > heroHeight - window.innerHeight * 0.4;
+      deck.toggleAttribute('data-away', away);
+      if (away) turnRef.current.style.rotate = `${window.scrollY * 0.18}deg`;
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
     paint();
+    // Measured when it changes: asking on every scroll frame would force a layout each time.
+    const sizer = new ResizeObserver(() => {
+      heroHeight = hero.offsetHeight;
+      onScroll();
+    });
+    if (hero) sizer.observe(hero);
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+    return () => {
+      sizer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {
@@ -107,7 +120,7 @@ export default function Player() {
         <button type="button" className={styles.disc} onClick={onDisc} aria-label={discLabel}>
           <span className={styles.turn}>
             <span className={styles.vinyl} data-spinning={playing ? '' : undefined}>
-              <img src={coverArt(shown)} alt="" width="300" height="300" loading="lazy" decoding="async" />
+              <img ref={turnRef} src={coverArt(shown)} alt="" width="300" height="300" loading="lazy" decoding="async" />
             </span>
           </span>
         </button>

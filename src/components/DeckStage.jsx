@@ -28,9 +28,10 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
         });
         if (gone) return deck.dispose();
         deckRef.current = deck;
-        await Promise.all([deck.show(latest.current.record), deck.ready()]);
-        if (gone) return;
+        await deck.show(latest.current.record);
         deck.scrollTo(progress.current);
+        await deck.ready();
+        if (gone) return;
         latest.current.onReady(deck);
       } catch {
         if (!gone) latest.current.onFail();

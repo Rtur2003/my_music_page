@@ -7,8 +7,11 @@
 /* Guard: the stacked layout must never inherit the pinned layout's hidden panels. */
 .stage:not([data-immersive]) .panel { opacity: 1 !important; visibility: visible !important; }
 .artwork { position: relative; isolation: isolate; grid-column: 2; grid-row: 1; width: min(100%, 52svh); justify-self: center; transform: rotate(-3deg); box-shadow: 0 0 0 1px rgb(255 255 255 / .09), 15px 35px 70px #0008; }
-/* The record behind each sleeve; GSAP slides it out and turns it with the scroll. */
-.panelDisc { position: absolute; inset: 3%; z-index: -1; border-radius: 50%; background: radial-gradient(circle, var(--label) 0 15%, #0b0b0c 15.5% 16.5%, transparent 17%), repeating-radial-gradient(circle, transparent 0 2px, rgb(255 255 255 / .06) 3px, transparent 4px), conic-gradient(from 35deg, #101015, #37343b 12%, #111116 23%, #08080a 44%, #42404b 61%, #0b0b0e 73%, #24212b 91%, #101015); box-shadow: 20px 30px 60px #0008; transform: translateX(4%); }
+/* The record behind each sleeve, photographed from the hero's 3D model. GSAP slides it out;
+   only the label turns with the scroll, because the light on the grooves stays put. */
+.panelDisc { position: absolute; inset: 3%; z-index: -1; display: grid; place-items: center; border-radius: 50%; background: url('/assets/images/record-800.webp') center / cover; box-shadow: 20px 30px 60px #0008; transform: translateX(4%); }
+.panelDisc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.panelMark { width: 33%; aspect-ratio: 1; background: url('/assets/images/logo-mark-112.webp') 50% 16% / 22% no-repeat; }
 .artwork img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 .info { grid-column: 1; grid-row: 1; min-width: 0; }
 .facts { display: block; margin: -10px 0 0; font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
@@ -164,9 +167,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background:
-    repeating-radial-gradient(circle, transparent 0 1.5px, rgb(255 255 255 / 0.06) 2px, transparent 2.5px),
-    conic-gradient(from 35deg, #101015, #37343b 14%, #0c0c10 36%, #42404b 62%, #0b0b0e 80%, #101015);
+  background: url('/assets/images/record-800.webp') center / cover;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.1);
   transition: translate 0.7s var(--ease-out-expo);
 }
@@ -180,7 +181,7 @@
 .release:hover .disc,
 .release:focus-visible .disc { translate: 22% 0; }
 li[data-on-deck] .disc { translate: 30% 0; }
-li[data-spinning] .disc { animation: discSpin 1.8s linear infinite; }
+li[data-spinning] .disc img { animation: discSpin 1.8s linear infinite; }
 @keyframes discSpin { to { rotate: 360deg; } }
 .cover {
   display: block;
@@ -256,5 +257,5 @@ li[data-on-deck] .coverPlay {
 }
 @media (prefers-reduced-motion: reduce) {
   .disc, .cover { transition: none; }
-  li[data-spinning] .disc { animation: none; }
+  li[data-spinning] .disc img { animation: none; }
 }

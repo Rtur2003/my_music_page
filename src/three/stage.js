@@ -1,15 +1,45 @@
 import {
   AgXToneMapping, BackSide, BoxGeometry, BufferAttribute, CanvasTexture, CircleGeometry, Color,
-  DirectionalLight, FrontSide, Mesh, MeshStandardMaterial, MeshBasicMaterial, PCFShadowMap,
+  DirectionalLight, FrontSide, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-// The plain JavaScript decoder: the usual one is WebAssembly, which the page's CSP blocks.
-import { MeshoptDecoder } from '../../node_modules/meshoptimizer/meshopt_decoder_reference.js';
+import { createUnpacker } from './unpack';
+
+// Shaders depend on where they draw to: the screen (null), a mirror, a light map.
+function compileFor(renderer, target, scene, camera) {
+  renderer.setRenderTarget(target);
+  const done = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  return done;
+}
+
+// The light-map generator compiles its shaders at first use, which would freeze the page
+// for up to half a second. A dry run collects them, so the browser can compile them in the
+// background. This reaches into three.js; if its insides change, only the freeze returns
+// (tests/stage.test.js notices).
+async function warmUp(renderer, generator, room) {
+  const passes = generator._cubeMapGenerator;
+  if (!passes?.render) return;
+  const camera = new PerspectiveCamera();
+  const shape = new BoxGeometry();
+  const sheet = new Group();
+  const target = generator._allocateTarget?.() ?? null;
+  await compileFor(renderer, target, room, camera);
+  const seen = new Set();
+  passes.render = (_target, _lod, material) => seen.add(material);
+  const draft = generator.fromScene(room, 0.012);
+  delete passes.render;
+  for (const material of seen) sheet.add(new Mesh(shape, material));
+  await compileFor(renderer, draft, sheet, camera);
+  draft.dispose();
+  target?.dispose();
+  shape.dispose();
+}
 
 // Softboxes around the subject: [x, y, z], [width, height], brightness.
 // They exist only as reflections; there is no HDR file to download.
-function studioLight(renderer, boxes) {
+async function studioLight(renderer, boxes) {
   const room = new Scene();
   const shell = new Mesh(new BoxGeometry(40, 40, 40), new MeshBasicMaterial({ color: '#1d1d20', side: BackSide }));
   room.add(shell);
@@ -20,6 +50,7 @@ function studioLight(renderer, boxes) {
     room.add(box);
   }
   const generator = new PMREMGenerator(renderer);
+  await warmUp(renderer, generator, room);
   const target = generator.fromScene(room, 0.012);
   generator.dispose();
   room.traverse((node) => {
@@ -38,13 +69,17 @@ export async function loadModel(url) {
   if (a === 0x1f && b === 0x8b) {
     data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '');
-  return scene;
+  const unpacker = createUnpacker();
+  try {
+    return (await new GLTFLoader().setMeshoptDecoder(unpacker).parseAsync(data, '')).scene;
+  } finally {
+    unpacker.close();
+  }
 }
 
 // A canvas that renders only when something changed. `update(dt)` returns true while
 // it needs another frame; anything else that changes the picture calls `invalidate()`.
-export function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, update, onLost }) {
+export async function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, update, onLost }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = exposure;
@@ -53,7 +88,7 @@ export function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, up
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new Scene();
-  scene.environment = studioLight(renderer, softboxes);
+  scene.environment = await studioLight(renderer, softboxes);
   const camera = new PerspectiveCamera(fov, 1, 0.05, 80);
 
   const sun = new DirectionalLight('#ffffff', key.power);
@@ -72,6 +107,7 @@ export function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, up
   let visible = true;
   let slow = 0;
   let disposed = false;
+  let open = false;
 
   const size = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
@@ -99,7 +135,7 @@ export function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, up
     else last = 0;
   };
   const invalidate = () => {
-    if (!frame && visible && !disposed) frame = requestAnimationFrame(tick);
+    if (!frame && open && visible && !disposed) frame = requestAnimationFrame(tick);
   };
 
   const resizer = new ResizeObserver(() => {
@@ -122,6 +158,19 @@ export function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, up
 
   return {
     renderer, scene, camera, sun, invalidate,
+    // Call once the scene is complete. Nothing is drawn before its shaders are compiled:
+    // drawing earlier would make the page wait for them.
+    async ready(targets = []) {
+      await Promise.all([null, ...targets].map((target) => compileFor(renderer, target, scene, camera)));
+      // First use of a program still costs a few milliseconds: take them one at a time.
+      for (const program of [...renderer.info.programs]) {
+        program.getUniforms();
+        await new Promise((resolve) => { setTimeout(resolve); });
+        if (disposed) return;
+      }
+      open = true;
+      invalidate();
+    },
     refreshShadows: () => { renderer.shadowMap.needsUpdate = true; },
     dispose() {
       disposed = true;

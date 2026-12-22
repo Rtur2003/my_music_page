@@ -43,7 +43,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   for (const name of ['plinth', 'platter', 'alu']) materials[name].envMapIntensity = 1.1;
   Object.assign(materials.chrome, { envMapIntensity: 1.8, roughness: 0.15 });
 
-  const stage = createStage(canvas, {
+  const stage = await createStage(canvas, {
     exposure: 1.32,
     onLost,
     update,
@@ -333,8 +333,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       scroll = progress;
       stage.invalidate();
     },
-    // Compiles shaders off the main path where the browser can.
-    ready: () => stage.renderer.compileAsync(scene, camera),
+    ready: () => stage.ready(),
     stage,
     dispose() {
       unsubscribe();
