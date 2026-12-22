@@ -6,6 +6,6 @@ export function sharedContext() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   if (!AudioContext) return null;
   context ??= new AudioContext();
-  if (context.state === 'suspended') context.resume();
+  if (context.state !== 'running') context.resume().catch(() => {});
   return context;
 }

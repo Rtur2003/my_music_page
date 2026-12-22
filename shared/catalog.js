@@ -100,7 +100,7 @@ export function mergeReleases(base, apple) {
       date: known.date ?? a.date,
       year: known.year ?? a.year,
       tracks: known.tracks ?? a.tracks,
-      appleId: a.appleId,
+      appleId: a.appleId ?? known.appleId,
       ...((a.preview ?? known.preview) && { preview: a.preview ?? known.preview }),
       ...(known.spotifyId ? {} : { cover: a.cover, type: a.type }),
     });

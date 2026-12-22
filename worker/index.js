@@ -51,19 +51,19 @@ async function releases(request, env, ctx) {
       return null;
     }),
   ]);
-  if (!apple && base === committed) {
-    const last = await cache.match(keepsake);
+  if (!apple) {
+    // Merged with this build's catalog: the kept list may be older than the last deployment.
+    const last = await (await cache.match(keepsake))?.json();
     const headers = { 'Cache-Control': `public, max-age=${RETRY_SECONDS}`, 'X-Robots-Tag': 'noindex' };
-    if (last) {
-      const res = json(await last.json(), 200, headers);
-      ctx.waitUntil(cache.put(key, res.clone()));
-      return res;
-    }
-    // Nothing live and nothing kept: the page stays with the catalog it was built with.
-    return new Response(null, { status: 204, headers });
+    const res = last || base !== committed
+      ? json({ updatedAt: last?.updatedAt ?? new Date().toISOString(), releases: mergeReleases(base, last?.releases ?? []) }, 200, headers)
+      // Nothing live and nothing kept: the page stays with the catalog it was built with.
+      : new Response(null, { status: 204, headers });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
   }
 
-  const body = { updatedAt: new Date().toISOString(), releases: mergeReleases(base, apple ?? []) };
+  const body = { updatedAt: new Date().toISOString(), releases: mergeReleases(base, apple) };
   const res = json(body, 200, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
   ctx.waitUntil(Promise.all([
     cache.put(key, res.clone()),

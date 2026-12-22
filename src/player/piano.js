@@ -1,6 +1,6 @@
 // The playable grand: fifteen notes of a sampled concert grand (Salamander Grand Piano by
-// Alexander Holm, CC BY 3.0), each stretched to the keys around it. Nothing loads until a
-// visitor reaches for the keyboard.
+// Alexander Holm, CC BY 3.0), each stretched to the keys around it. Nothing loads until the
+// camera has sat down at the keyboard.
 import { sharedContext } from './context';
 
 const urls = import.meta.glob('../three/samples/*.m4a', { query: '?url', import: 'default', eager: true });
@@ -106,7 +106,8 @@ export async function press(key, velocity = 0.7) {
 
 function damp({ gain, source, context }, key) {
   if (!gain || key >= UNDAMPED) return;
-  const now = context.currentTime;
+  // The very first touch is heard only as the finger lifts: let that note ring for a moment.
+  const now = context.currentTime + (context.state === 'running' ? 0 : 0.35);
   gain.gain.setTargetAtTime(0, now, 0.09);
   source.stop(now + 0.8);
 }
@@ -114,6 +115,7 @@ function damp({ gain, source, context }, key) {
 export function release(key) {
   const voice = sounding.get(key);
   if (!voice) return;
+  sharedContext(); // on a touch screen sound may start when the finger lifts, not when it lands
   sounding.delete(key);
   voice.released = true;
   damp(voice, key);

@@ -79,8 +79,14 @@ export async function loadModel(url) {
 
 // A canvas that renders only when something changed. `update(dt)` returns true while
 // it needs another frame; anything else that changes the picture calls `invalidate()`.
-export async function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, update, onLost }) {
+// `onSight(seen)` tells when the canvas comes into view and when it leaves.
+export async function createStage(canvas, { fov = 30, softboxes, key, exposure = 1, update, onSight, onLost }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const lost = (event) => {
+    event.preventDefault();
+    onLost?.();
+  };
+  canvas.addEventListener('webglcontextlost', lost);
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = exposure;
   renderer.shadowMap.enabled = true;
@@ -106,6 +112,9 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
   let last = 0;
   let visible = true;
   let slow = 0;
+  let pace = 16; // running average of the time between frames
+  let before = null; // the sharpness and pace that the last step down gave up
+  let capped = false;
   let disposed = false;
   let open = false;
 
@@ -124,8 +133,13 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
     last = now;
     // Three seconds' worth of slow frames costs a step of sharpness, never the animation.
     slow = elapsed > 26 && elapsed < 200 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 45 && ratio > 0.8) {
-      ratio = Math.max(0.75, ratio - 0.25);
+    if (elapsed < 200) pace += (elapsed - pace) * 0.08;
+    if (slow > 45 && ratio > 0.8 && !capped) {
+      // A step that bought no speed means the browser itself holds the frame rate back.
+      capped = before !== null && pace > before.pace * 0.92;
+      const next = capped ? before.ratio : Math.max(0.75, ratio - 0.25);
+      before = { ratio, pace };
+      ratio = next;
       slow = 0;
       size();
     }
@@ -143,17 +157,17 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
     invalidate();
   });
   resizer.observe(canvas);
-  const watcher = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  const sight = () => {
     last = 0;
+    onSight?.(visible && !document.hidden);
     if (visible) invalidate();
+  };
+  const watcher = new IntersectionObserver((entries) => {
+    visible = entries.at(-1).isIntersecting;
+    sight();
   }, { rootMargin: '10%' });
   watcher.observe(canvas);
-  const lost = (event) => {
-    event.preventDefault();
-    onLost?.();
-  };
-  canvas.addEventListener('webglcontextlost', lost);
+  document.addEventListener('visibilitychange', sight);
   size();
 
   return {
@@ -177,6 +191,7 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
       cancelAnimationFrame(frame);
       resizer.disconnect();
       watcher.disconnect();
+      document.removeEventListener('visibilitychange', sight);
       canvas.removeEventListener('webglcontextlost', lost);
       scene.traverse((node) => {
         node.geometry?.dispose();

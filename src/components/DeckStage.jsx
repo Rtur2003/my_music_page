@@ -14,6 +14,7 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
 
   useEffect(() => {
     let gone = false;
+    let lost = false;
     const cancel = whenIdle(async () => {
       if (!supports3D()) return latest.current.onFail();
       try {
@@ -24,14 +25,18 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
           onDrop: (at) => latest.current.onDrop(at),
           onPark: () => latest.current.onPark(),
           onBeat: (beat) => beatTarget.current?.style.setProperty('--beat', beat.toFixed(3)),
-          onLost: () => latest.current.onLost(),
+          onLost: () => {
+            lost = true;
+            latest.current.onLost();
+          },
         });
         if (gone) return deck.dispose();
         deckRef.current = deck;
         await deck.show(latest.current.record);
         deck.scrollTo(progress.current);
         await deck.ready();
-        if (gone) return;
+        if (gone || lost) return;
+        deck.scrollTo(progress.current);
         latest.current.onReady(deck);
       } catch {
         if (!gone) latest.current.onFail();

@@ -33,6 +33,7 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
     const root = rootRef.current;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let gone = false;
+    let lost = false;
     let progress = calm ? 1 : -1;
     let cancel = () => {};
 
@@ -44,14 +45,17 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
         const piano = await createPiano(canvas, {
           onPress: (key, velocity) => hands.current.press(key, velocity),
           onRelease: (key) => hands.current.release(key),
-          onLost,
+          onLost: () => {
+            lost = true;
+            onLost();
+          },
           mirror: window.matchMedia('(min-width: 801px)').matches ? 1024 : 512,
         });
         if (gone) return piano.dispose();
         pianoRef.current = piano;
         piano.scrollTo(Math.max(progress, 0));
         await piano.ready();
-        if (!gone) onReady();
+        if (!gone && !lost) onReady();
       } catch {
         if (!gone) onFail();
       }
@@ -72,6 +76,7 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
       const { top, height } = runway.getBoundingClientRect();
       const next = calm ? 1 : Math.min(Math.max(-top / Math.max(height - window.innerHeight, 1), 0), 1);
       root.toggleAttribute('data-seated', next > 0.8);
+      if (next > 0.8 && pianoRef.current) sampler.prepare();
       if (next === progress) return;
       progress = next;
       root.style.setProperty('--walk', progress.toFixed(3));
@@ -110,8 +115,12 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
     const watcher = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; }, { threshold: 0.3 });
     watcher.observe(canvasRef.current);
     const onDown = (event) => {
-      if (event.key === 'Escape') return setTyping(false);
-      if (!seen || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return undefined;
+      if (!seen) return undefined;
+      if (event.key === 'Escape') {
+        event.stopPropagation(); // the player closes on Escape too: one thing at a time
+        return setTyping(false);
+      }
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return undefined;
       if (event.code === 'KeyZ' || event.code === 'KeyX') octave = shiftOctave(octave, event.code === 'KeyX' ? 1 : -1);
       const key = keyForCode(event.code, octave);
       if (key === null) return undefined;
@@ -131,13 +140,13 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
       down.forEach((key) => hands.current.release(key));
       down.clear();
     };
-    window.addEventListener('keydown', onDown);
+    window.addEventListener('keydown', onDown, true);
     window.addEventListener('keyup', onUp);
     window.addEventListener('blur', letGo);
     return () => {
       letGo();
       watcher.disconnect();
-      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keydown', onDown, true);
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', letGo);
     };
@@ -146,7 +155,7 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
   return (
     <>
       <div className={styles.sceneFrame} aria-hidden="true">
-        <canvas ref={canvasRef} className={styles.scene} onPointerEnter={sampler.prepare} />
+        <canvas ref={canvasRef} className={styles.scene} />
       </div>
       <div className={styles.play}>
         <p>

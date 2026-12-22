@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import committed from '../src/data/releases.json';
 import worker from '../worker/index';
 
 const URL_LIVE = 'https://site.test/api/releases';
@@ -9,8 +10,8 @@ const collection = {
 let store;
 let waiting;
 
-const ask = async (url = URL_LIVE, init) => {
-  const env = { ASSETS: { fetch: async () => new Response('static') } };
+const ask = async (url = URL_LIVE, init = {}, secrets = {}) => {
+  const env = { ...secrets, ASSETS: { fetch: async () => new Response('static') } };
   const response = await worker.fetch(new Request(url, init), env, { waitUntil: (job) => waiting.push(job) });
   await Promise.all(waiting);
   return response;
@@ -54,9 +55,36 @@ test('keeps the last good list while Apple is down', async () => {
   expect(response.headers.get('Cache-Control')).toBe('public, max-age=600');
 });
 
-test('answers 204 when there has never been a live list', async () => {
+test('a kept list never hides a release that was deployed after it', async () => {
+  const [newest] = committed;
+  store.set(`${URL_LIVE}/last-good`, Response.json({ updatedAt: '2026-01-01', releases: committed.slice(1) }));
+  appleSays(() => new Response('no', { status: 403 }));
+  const body = await (await ask()).json();
+  expect(body.releases.map(({ id }) => id)).toContain(newest.id);
+  expect(body.updatedAt).toBe('2026-01-01');
+});
+
+test('a list without Apple neither lasts nor replaces the kept one', async () => {
+  const secrets = { SPOTIFY_CLIENT_ID: 'id', SPOTIFY_CLIENT_SECRET: 'secret' };
+  const kept = JSON.stringify({ updatedAt: '2026-01-01', releases: committed });
+  store.set(`${URL_LIVE}/last-good`, new Response(kept));
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
+    if (String(url).includes('itunes')) return new Response('no', { status: 403 });
+    return Response.json(String(url).includes('token') ? { access_token: 't' } : { items: [], next: null });
+  }));
+  const response = await ask(URL_LIVE, {}, secrets);
+  const { releases } = await response.json();
+  expect(releases.filter(({ preview }) => preview)).toHaveLength(committed.filter(({ preview }) => preview).length);
+  expect(response.headers.get('Cache-Control')).toBe('public, max-age=600');
+  expect(await store.get(`${URL_LIVE}/last-good`).text()).toBe(kept);
+});
+
+test('answers 204 when there has never been a live list, without asking Apple for every visitor', async () => {
   appleSays(() => new Response('no', { status: 403 }));
   expect((await ask()).status).toBe(204);
+  const calls = fetch.mock.calls.length;
+  expect((await ask()).status).toBe(204);
+  expect(fetch).toHaveBeenCalledTimes(calls);
 });
 
 test('only GET reaches the endpoint; everything else is the static site', async () => {

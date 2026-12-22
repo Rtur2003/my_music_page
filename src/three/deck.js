@@ -16,6 +16,7 @@ const DEG = Math.PI / 180;
 const RINGS = 34;
 const FADER = { x: 241.5, y: -72.5, reach: 48 };
 const LEAD_IN = yawForRadius(OUTER + 1);
+const GRAB = 150; // a finger that rests this long means the deck, not the page
 
 // Camera: [eye, target, field of view] per moment. One hundred millimetres is one unit.
 const SHOTS = {
@@ -46,6 +47,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   const stage = await createStage(canvas, {
     exposure: 1.32,
     onLost,
+    onSight,
     update,
     softboxes: [
       [[-7, 11, -9], [12, 6], 8],
@@ -109,16 +111,30 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   let press = 0;
   let hold = null; // { kind: 'record' | 'arm' | 'fader' | 'press', ... }
   let hover = null;
+  let parked = false;
+  const held = (kind) => hold?.kind === kind && !hold.pending;
+
+  // The motor keeps running while nobody watches: no spin-up on return, no bend in the music.
+  function catchUp() {
+    if (engine.status().playing) platterSpeed = recordSpeed = still ? 0 : PLAY_SPEED * pitch;
+  }
+  function onSight(seen) {
+    if (seen) return catchUp();
+    if (hold) cancel();
+    return engine.setRate(pitch);
+  }
 
   function update(dt) {
     clock += dt;
     const { loaded, playing, ended, time, duration } = engine.status();
     engine.readBands(bands);
+    if (playing) parked = false;
+    if (hold?.pending && performance.now() - hold.since > GRAB) hold.pending = false;
 
     // Motor and record. A held record slips on its mat while the platter keeps turning.
     platterSpeed = still ? 0 : spin(platterSpeed, playing, dt, pitch);
     platterAngle += platterSpeed * dt;
-    if (hold?.kind === 'record') {
+    if (held('record')) {
       const speed = hold.turned / Math.max(dt, 0.001);
       recordSpeed += (speed - recordSpeed) * 0.5;
       recordAngle += hold.turned;
@@ -127,7 +143,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       recordSpeed += (platterSpeed - recordSpeed) * (1 - Math.exp(-dt * 9));
       recordAngle += recordSpeed * dt;
     }
-    if (playing && (hold?.kind === 'record' || Math.abs(recordSpeed - platterSpeed) > 6)) engine.setRate(Math.max(recordSpeed, 0) / PLAY_SPEED);
+    if (playing && (held('record') || Math.abs(recordSpeed - platterSpeed) > 6)) engine.setRate(Math.max(recordSpeed, 0) / PLAY_SPEED);
     else if (playing) engine.setRate(pitch);
     platter.rotation.y = -platterAngle * DEG;
     record.rotation.y = -(recordAngle - platterAngle) * DEG;
@@ -136,9 +152,9 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
 
     // Tonearm: in hand, in the groove, or hovering over the lead-in as the page scrolls.
     const before = position;
-    if (hold?.kind === 'arm') {
+    if (held('arm')) {
       position = { yaw: before.yaw + (hold.yaw - before.yaw) * Math.min(1, dt * 18), lift: Math.min(1, before.lift + dt * 6) };
-    } else if (loaded && !ended) {
+    } else if (loaded && !ended && !parked) {
       position = cue(before, yawForProgress(time / duration), true, dt);
     } else {
       const reach = smooth(0.12, 0.62, scrollShown);
@@ -249,11 +265,12 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   const down = (event) => {
     if (event.button !== 0 || hold) return;
     const spot = locate(event);
-    const kind = partAt(spot, event.pointerType !== 'mouse');
+    const touch = event.pointerType !== 'mouse';
+    const kind = partAt(spot, touch);
     if (!kind) return;
     canvas.setPointerCapture(event.pointerId);
-    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader };
-    if (kind === 'fader') setFader(spot.low.y);
+    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader, pending: touch && kind !== 'press' };
+    if (held('fader')) setFader(spot.low.y);
     if (kind !== 'record') event.preventDefault();
     canvas.style.cursor = 'grabbing';
     stage.invalidate();
@@ -270,7 +287,13 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     if (event.pointerId !== hold.id) return;
     const spot = locate(event);
     if (!spot) return;
-    hold.moved = Math.max(hold.moved, Math.hypot(event.clientX - hold.x, event.clientY - hold.y));
+    const [dx, dy] = [event.clientX - hold.x, event.clientY - hold.y];
+    hold.moved = Math.max(hold.moved, Math.hypot(dx, dy));
+    if (hold.pending) {
+      hold.at = angleAt(spot);
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+      hold.pending = false;
+    }
     if (hold.kind === 'record') {
       const at = angleAt(spot);
       hold.turned += ((at - hold.at + 540) % 360) - 180;
@@ -293,20 +316,28 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     if (kind === 'arm') {
       if (tap) onTap?.();
       else if (radiusForYaw(yaw) < OUTER + 8) onDrop?.(progressForYaw(yaw));
-      else onPark?.();
+      else {
+        parked = true;
+        onPark?.();
+      }
     }
     stage.invalidate();
   };
   // The browser took the gesture over for scrolling: never a tap.
-  const cancel = () => {
+  function cancel() {
     if (hold?.kind === 'fader') setFader(hold.fader);
     hold = null;
     stage.invalidate();
+  }
+  // A quick swipe scrolls the page; once the arm or the fader is in hand, the page stays put.
+  const grip = (event) => {
+    if ((held('arm') || held('fader')) && event.cancelable) event.preventDefault();
   };
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', cancel);
+  canvas.addEventListener('touchmove', grip, { passive: false });
   const unsubscribe = engine.subscribe(stage.invalidate);
 
   let shown = 0;
@@ -336,7 +367,10 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       scroll = progress;
       stage.invalidate();
     },
-    ready: () => stage.ready(),
+    async ready() {
+      await stage.ready();
+      catchUp();
+    },
     stage,
     dispose() {
       unsubscribe();
@@ -344,6 +378,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', cancel);
+      canvas.removeEventListener('touchmove', grip);
       stage.dispose();
     },
   };

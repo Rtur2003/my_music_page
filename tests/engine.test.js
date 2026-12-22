@@ -50,6 +50,21 @@ describe('dropping the needle', () => {
     await engine.start('a.m4a', 0.2);
     expect(audio.currentTime).toBeCloseTo(6);
   });
+
+  test('on the lead-in starts the record over', async () => {
+    await engine.start('a.m4a');
+    metadata(30);
+    audio.currentTime = 20;
+    await engine.start('a.m4a', 0);
+    expect(audio.currentTime).toBe(0);
+  });
+
+  test('before the length is known is not forgotten', async () => {
+    await engine.start('a.m4a');
+    await engine.start('a.m4a', 0.5);
+    metadata(30);
+    expect(audio.currentTime).toBe(15);
+  });
 });
 
 test('a held record goes quiet, a pushed one keeps to what browsers allow', async () => {
@@ -58,6 +73,13 @@ test('a held record goes quiet, a pushed one keeps to what browsers allow', asyn
   expect(audio.muted).toBe(true);
   engine.setRate(9);
   expect(audio).toMatchObject({ muted: false, playbackRate: 4 });
+});
+
+test('the next record starts at full speed and out loud', async () => {
+  await engine.start('a.m4a');
+  engine.setRate(0);
+  await engine.start('b.m4a');
+  expect(audio).toMatchObject({ muted: false, playbackRate: 1 });
 });
 
 test('subscribers hear changes until they leave', async () => {

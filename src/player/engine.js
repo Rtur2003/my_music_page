@@ -54,15 +54,16 @@ function connect() {
 }
 
 // `at` (0 to 1) drops the needle part-way into the record.
-export function start(url, at = 0) {
+export function start(url, at) {
   const el = element();
   connect();
-  el.playbackRate = 1;
+  setRate(1);
   if (el.src !== url) {
-    startAt = at;
+    startAt = at ?? 0;
     el.src = url;
-  } else if (at) {
-    seek(at * el.duration);
+  } else if (at !== undefined) {
+    if (Number.isFinite(el.duration)) seek(at * el.duration);
+    else startAt = at;
   }
   return el.play();
 }

@@ -1,7 +1,5 @@
 // Runs `start` once the page has loaded and the main thread is free. Returns a cancel function.
-// Visitors who asked their browser to save data keep the light version of the page.
 export function whenIdle(start) {
-  if (navigator.connection?.saveData) return () => {};
   let handle = 0;
   const idle = 'requestIdleCallback' in window;
   const queue = () => {
@@ -17,8 +15,10 @@ export function whenIdle(start) {
 }
 
 let supported;
-// Asked before anything heavy is downloaded.
+// Asked before anything heavy is downloaded. Visitors who asked their browser to save data
+// keep the light version of the page.
 export function supports3D() {
+  if (navigator.connection?.saveData) return false;
   if (supported === undefined) {
     const context = document.createElement('canvas').getContext('webgl2');
     supported = Boolean(context);
