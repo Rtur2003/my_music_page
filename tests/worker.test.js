@@ -39,7 +39,7 @@ test('answers with the live list and serves the next visitor from cache', async 
   expect(releases[0].title).toBe('Brand New');
   expect(releases.length).toBeGreaterThan(50);
   const calls = fetch.mock.calls.length;
-  await ask();
+  await ask(`${URL_LIVE}?x=1`);
   expect(fetch).toHaveBeenCalledTimes(calls);
 });
 
@@ -60,6 +60,7 @@ test('answers 204 when there has never been a live list', async () => {
 });
 
 test('only GET reaches the endpoint; everything else is the static site', async () => {
-  expect((await ask(URL_LIVE, { method: 'POST' })).status).toBe(405);
+  const refused = await ask(URL_LIVE, { method: 'POST' });
+  expect([refused.status, refused.headers.get('Allow')]).toEqual([405, 'GET']);
   expect(await (await ask('https://site.test/en/')).text()).toBe('static');
 });

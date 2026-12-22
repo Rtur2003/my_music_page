@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { fetchAppleReleases, mergeReleases } from '../shared/catalog';
+import { fetchAppleReleases, mergeReleases, titleKey } from '../shared/catalog';
 
 const ARTIST = 1758593368;
 const album = (id, name, more = {}) => ({
@@ -35,6 +35,15 @@ describe('Apple', () => {
     expect(await fetchAppleReleases(flaky)).toHaveLength(1);
   });
 
+  test('releases survive when only the previews fail', async () => {
+    const releases = await fetchAppleReleases(async (url) => {
+      if (url.includes('entity=song')) throw new Error('offline');
+      return answer([album(1, 'Mine')]);
+    });
+    expect(releases).toHaveLength(1);
+    expect(releases[0].preview).toBeUndefined();
+  });
+
   test('gives up with the reason when every storefront refuses', async () => {
     await expect(fetchAppleReleases(async () => ({ ok: false, status: 403 }))).rejects.toThrow('itunes album: HTTP 403');
   });
@@ -52,6 +61,24 @@ describe('merge', () => {
     expect(merged.map((release) => release.title)).toEqual(['Newer', 'Going into Pywel (Remaster)']);
     expect(merged[1]).toMatchObject({ spotifyId: 's1', appleId: 1, cover: 'spotify', type: 'single', preview: 'p' });
     expect(merged[0].id).toBe('am2');
+  });
+
+  test('takes cover and type from Apple when Spotify does not know the release', () => {
+    const [merged] = mergeReleases([{ id: 'c1', title: 'Rain', cover: 'old', type: 'album' }], [{ title: 'Rain', appleId: 3, cover: 'apple', type: 'ep' }]);
+    expect(merged).toMatchObject({ id: 'c1', cover: 'apple', type: 'ep' });
+  });
+
+  test('leaves its input alone', () => {
+    const base = [{ id: 's1', title: 'A' }];
+    mergeReleases(base, [{ title: 'A', appleId: 1, date: '2025-01-01' }]);
+    expect(base).toEqual([{ id: 's1', title: 'A' }]);
+  });
+
+  test('spelling, suffix and Turkish letters do not split a record in two', () => {
+    expect(titleKey('Night Drive - Single')).toBe(titleKey('night drive'));
+    expect(titleKey('Yağmur - EP')).toBe(titleKey('Yagmur'));
+    expect(titleKey('Işık')).toBe(titleKey('Isik'));
+    expect(titleKey('Işık')).not.toBe(titleKey('Şk'));
   });
 
   test('titles made of punctuation stay apart', () => {

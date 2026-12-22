@@ -34,9 +34,12 @@ async function lookup(entity, fetchImpl) {
 
 // "Crimson Desert Going into Pywel(Remaster)" and "…Pywel (Remaster)" are the same record.
 // Titles made only of punctuation ("!", "?") keep their raw form so they stay distinct.
-function titleKey(title) {
+// Turkish dotless "ı" has no ASCII decomposition, so NFKD alone would drop it and
+// "Işık" would not match "Isik"; fold it to "i" first.
+export function titleKey(title) {
   const bare = title.replace(SUFFIX, '').trim();
-  return bare.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '') || `raw:${bare}`;
+  const folded = bare.replace(/ı/g, 'i').normalize('NFKD').toLowerCase();
+  return folded.replace(/[^a-z0-9]+/g, '') || `raw:${bare}`;
 }
 
 function normalizeApple(collection) {
