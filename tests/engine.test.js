@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+class FakeAudio extends EventTarget {
+  paused = true;
+  ended = false;
+  muted = false;
+  error = null;
+  duration = NaN;
+  currentTime = 0;
+  playbackRate = 1;
+  readyState = 4;
+  src = '';
+  play = vi.fn(async () => { this.paused = false; this.dispatchEvent(new Event('play')); });
+  pause = vi.fn(() => { this.paused = true; this.dispatchEvent(new Event('pause')); });
+  load = vi.fn();
+  removeAttribute() { this.src = ''; }
+}
+
+let audio;
+let engine;
+beforeEach(async () => {
+  vi.resetModules();
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('Audio', class { constructor() { audio = new FakeAudio(); return audio; } });
+  engine = await import('../src/player/engine');
+});
+const metadata = (duration) => {
+  audio.duration = duration;
+  audio.dispatchEvent(new Event('loadedmetadata'));
+};
+
+test('works without Web Audio: plays, only the visuals rest', async () => {
+  await engine.start('a.m4a');
+  expect(engine.status()).toMatchObject({ loaded: true, playing: true, failed: false });
+  expect(engine.readBands(new Float32Array(4))).toBe(false);
+  expect(engine.readKeys(new Float32Array(88))).toBe(false);
+});
+
+describe('dropping the needle', () => {
+  test('part-way into a new record waits for its length', async () => {
+    await engine.start('a.m4a', 0.5);
+    expect(audio.currentTime).toBe(0);
+    metadata(30);
+    expect(audio.currentTime).toBe(15);
+  });
+
+  test('on the record already playing seeks at once', async () => {
+    await engine.start('a.m4a');
+    metadata(30);
+    await engine.start('a.m4a', 0.2);
+    expect(audio.currentTime).toBeCloseTo(6);
+  });
+});
+
+test('a held record goes quiet, a pushed one keeps to what browsers allow', async () => {
+  await engine.start('a.m4a');
+  engine.setRate(0);
+  expect(audio.muted).toBe(true);
+  engine.setRate(9);
+  expect(audio).toMatchObject({ muted: false, playbackRate: 4 });
+});
+
+test('subscribers hear changes until they leave', async () => {
+  const listener = vi.fn();
+  const leave = engine.subscribe(listener);
+  await engine.start('a.m4a');
+  expect(listener).toHaveBeenCalled();
+  leave();
+  listener.mockClear();
+  engine.stop();
+  expect(listener).not.toHaveBeenCalled();
+  expect(engine.status().loaded).toBe(false);
+});
