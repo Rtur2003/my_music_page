@@ -52,7 +52,7 @@ function Meter({ playing }) {
 
 export default function Player() {
   const { release, mode, playing, play, toggle, fullTrack, close } = usePlayer();
-  const { time, duration, buffering } = usePlayerStatus();
+  const { time, duration, buffering, failed } = usePlayerStatus();
   const latest = useReleases().releases[0];
   const deckRef = useRef(null);
   const cardRef = useRef(null);
@@ -68,7 +68,9 @@ export default function Player() {
       const deck = deckRef.current;
       if (!deck) return;
       deck.style.setProperty('--scroll-turn', `${window.scrollY * 0.18}deg`);
-      deck.toggleAttribute('data-away', window.scrollY > window.innerHeight * 0.6);
+      // The hero has its own turntable: the small record appears once that one is gone.
+      const hero = document.getElementById('hero')?.offsetHeight ?? window.innerHeight;
+      deck.toggleAttribute('data-away', window.scrollY > hero - window.innerHeight * 0.4);
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
     paint();
@@ -83,6 +85,11 @@ export default function Player() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [release, mode, close]);
+
+  // While the transport is open, pinned layouts keep their last line above it.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--dock', onDeck ? '72px' : '0px');
+  }, [onDeck]);
 
   const onDisc = () => (onDeck ? toggle() : play(shown));
   const discLabel = onDeck
@@ -110,7 +117,7 @@ export default function Player() {
             <div className={styles.meta}>
               <span className={styles.title}>{release.title}</span>
               <span className={styles.time}>
-                {buffering ? (en ? 'Loading…' : 'Yükleniyor…') : `${en ? 'Preview' : 'Önizleme'} · ${clock(time)} / ${clock(duration)}`}
+                {failed ? (en ? 'Preview unavailable' : 'Önizleme açılamadı') : buffering ? (en ? 'Loading…' : 'Yükleniyor…') : `${en ? 'Preview' : 'Önizleme'} · ${clock(time)} / ${clock(duration)}`}
               </span>
             </div>
             <Meter playing={playing} />

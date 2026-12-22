@@ -54,3 +54,6 @@ desktop.ini
 *.njsproj
 *.sln
 *.sw?
+
+# Blender working files: models/*.py rebuilds them
+models/build

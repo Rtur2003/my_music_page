@@ -1,3 +1,5 @@
+import { keyLevels } from './spectrum';
+
 // The page's own turntable: plays a release's 30-second Apple preview through
 // Web Audio and exposes its live spectrum, so the visuals follow the actual
 // recording instead of a fake loop. Browser-only; created on first play.
@@ -5,6 +7,9 @@ let audio = null;
 let context = null;
 let analyser = null;
 let bins = null;
+let keyAnalyser = null;
+let keyBins = null;
+let startAt = 0;
 const listeners = new Set();
 
 const emit = () => listeners.forEach((listener) => listener());
@@ -15,6 +20,12 @@ function element() {
   // Apple's preview CDN answers with CORS; without this the analyser reads silence.
   audio.crossOrigin = 'anonymous';
   audio.preload = 'none';
+  // A turntable bends pitch with speed, so a hand on the record should too.
+  audio.preservesPitch = false;
+  audio.addEventListener('loadedmetadata', () => {
+    if (startAt) audio.currentTime = startAt * audio.duration;
+    startAt = 0;
+  });
   ['play', 'playing', 'pause', 'ended', 'waiting', 'timeupdate', 'durationchange', 'error'].forEach((type) =>
     audio.addEventListener(type, emit),
   );
@@ -33,15 +44,29 @@ function connect() {
   analyser = context.createAnalyser();
   analyser.fftSize = 2048;
   analyser.smoothingTimeConstant = 0.8;
-  context.createMediaElementSource(element()).connect(analyser);
+  const source = context.createMediaElementSource(element());
+  source.connect(analyser);
+  // The piano needs to tell neighbouring notes apart, so it gets a longer window.
+  keyAnalyser = context.createAnalyser();
+  keyAnalyser.fftSize = 16384;
+  keyAnalyser.smoothingTimeConstant = 0.35;
+  source.connect(keyAnalyser);
+  keyBins = new Uint8Array(keyAnalyser.frequencyBinCount);
   analyser.connect(context.destination);
   bins = new Uint8Array(analyser.frequencyBinCount);
 }
 
-export function start(url) {
+// `at` (0 to 1) drops the needle part-way into the record.
+export function start(url, at = 0) {
   const el = element();
   connect();
-  if (el.src !== url) el.src = url;
+  el.playbackRate = 1;
+  if (el.src !== url) {
+    startAt = at;
+    el.src = url;
+  } else if (at) {
+    seek(at * el.duration);
+  }
   return el.play();
 }
 
@@ -63,15 +88,25 @@ export function seek(seconds) {
   if (audio?.src && Number.isFinite(audio.duration)) audio.currentTime = Math.min(Math.max(seconds, 0), audio.duration);
 }
 
+// Record speed as a share of 33⅓ rpm. Browsers cannot play backwards or very slowly:
+// below that the needle goes quiet, as it does under a held record.
+export function setRate(rate) {
+  if (!audio) return;
+  audio.muted = rate < 0.07;
+  if (!audio.muted) audio.playbackRate = Math.min(rate, 4);
+}
+
 export function subscribe(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function status() {
-  if (!audio?.src) return { playing: false, buffering: false, time: 0, duration: 30, failed: false };
+  if (!audio?.src) return { loaded: false, playing: false, ended: false, buffering: false, time: 0, duration: 30, failed: false };
   return {
+    loaded: true,
     playing: !audio.paused && !audio.ended,
+    ended: audio.ended,
     buffering: !audio.paused && audio.readyState < 3,
     time: audio.currentTime,
     duration: Number.isFinite(audio.duration) ? audio.duration : 30,
@@ -98,5 +133,16 @@ export function readBands(out) {
     for (let b = lo; b < hi; b++) sum += bins[b];
     out[i] = sum / ((hi - lo) * 255);
   }
+  return true;
+}
+
+// How strongly each of the 88 piano keys sounds right now (0 to 1), written into `out`.
+export function readKeys(out) {
+  if (!keyAnalyser || !isPlaying()) {
+    out.fill(0);
+    return false;
+  }
+  keyAnalyser.getByteFrequencyData(keyBins);
+  keyLevels(keyBins, context.sampleRate / keyAnalyser.fftSize, out);
   return true;
 }

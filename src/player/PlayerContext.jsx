@@ -16,8 +16,9 @@ export function PlayerProvider({ children }) {
 
   useEffect(() => engine.subscribe(() => setStatus(engine.status())), []);
 
-  const play = useCallback((next) => {
-    if (release?.id === next.id && mode === 'deck') {
+  // `at` (0 to 1) starts part-way in, as when the needle is dropped by hand.
+  const play = useCallback((next, at) => {
+    if (release?.id === next.id && mode === 'deck' && at === undefined) {
       engine.toggle();
       return;
     }
@@ -28,7 +29,10 @@ export function PlayerProvider({ children }) {
       return;
     }
     setMode('deck');
-    engine.start(next.preview).catch(() => setMode('embed'));
+    engine.start(next.preview, at).catch((error) => {
+      // A pause or another record interrupts play() with AbortError. That is not a failure.
+      if (error?.name !== 'AbortError') setMode('embed');
+    });
   }, [release, mode]);
 
   const toggle = useCallback(() => engine.toggle(), []);

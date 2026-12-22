@@ -21,11 +21,11 @@
 .stage[data-immersive] { height: 100svh; }
 .stage[data-immersive] .rail { height: 100%; }
 .stage[data-immersive] .panel { position: absolute; inset: 0; min-height: 0; }
-.stage[data-immersive] .releaseNav { position: absolute; bottom: 50px; left: var(--gutter); right: var(--gutter); z-index: 4; display: flex; gap: 28px; }
+.stage[data-immersive] .releaseNav { position: absolute; bottom: calc(50px + var(--dock, 0px)); left: var(--gutter); right: var(--gutter); z-index: 4; display: flex; gap: 28px; }
 .releaseNav button { color: var(--color-text-muted); min-height: 44px; font-size: 13px; border-bottom: 1px solid transparent; }
 .releaseNav button[aria-pressed='true'] { color: var(--color-text); border-color: var(--color-text); }
 .progress { display: none; }
-.stage[data-immersive] .progress { display: block; position: absolute; bottom: 30px; left: var(--gutter); right: var(--gutter); height: 1px; background: #ffffff30; z-index: 4; }
+.stage[data-immersive] .progress { display: block; position: absolute; bottom: calc(30px + var(--dock, 0px)); left: var(--gutter); right: var(--gutter); height: 1px; background: #ffffff30; z-index: 4; }
 .progress span { display: block; height: 100%; background: var(--color-text); transform-origin: left; }
 @media (max-width: 800px) {
   .stage > .intro { top: 85px; gap: 12px; }
