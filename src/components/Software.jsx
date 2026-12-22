@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
-import { TRACKS } from '../data/projects';
+import { projectUrl, TRACKS } from '../data/projects';
 import repos from '../data/repos.json' with { type: 'json' };
 import styles from './Software.module.css';
 
@@ -32,21 +32,28 @@ export default function Software() {
       <ol className={styles.tracklist}>
         {TRACKS.map((track) => {
           const repo = repos[track.repo];
+          const url = projectUrl(track, repos, lang);
           const facts = [
             track.stack,
-            repo && (en ? `${repo.stars} ${repo.stars === 1 ? 'star' : 'stars'}` : `${repo.stars} yıldız`),
-            repo && `${en ? 'updated' : 'güncellendi'} ${updated.format(new Date(repo.pushedAt))}`,
+            repo?.stars > 0 && (en ? `${repo.stars} ${repo.stars === 1 ? 'star' : 'stars'}` : `${repo.stars} yıldız`),
+            repo?.pushedAt && `${en ? 'updated' : 'güncellendi'} ${updated.format(new Date(repo.pushedAt))}`,
+            !url && (en ? 'code not public right now' : 'kodu şu an kapalı'),
           ].filter(Boolean).join(' · ');
+          const body = (
+            <span className={styles.body}>
+              <span className={styles.name}>{track.name}</span>
+              <span className={styles.hook}>{track[lang]}</span>
+              <span className={styles.meta}>{facts}</span>
+            </span>
+          );
           return (
             <li key={track.repo}>
-              <a href={track.url} target="_blank" rel="noopener" className={styles.track}>
-                <span className={styles.body}>
-                  <span className={styles.name}>{track.name}</span>
-                  <span className={styles.hook}>{track[lang]}</span>
-                  <span className={styles.meta}>{facts}</span>
-                </span>
-                <ArrowUpRight className={styles.arrow} size={22} aria-hidden="true" />
-              </a>
+              {url ? (
+                <a href={url} target="_blank" rel="noopener" className={styles.track}>
+                  {body}
+                  <ArrowUpRight className={styles.arrow} size={22} aria-hidden="true" />
+                </a>
+              ) : <div className={styles.track}>{body}</div>}
             </li>
           );
         })}

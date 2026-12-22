@@ -2,7 +2,8 @@
 // sitemap.xml and llms.txt. Built from the same catalog the page renders.
 // Used by vite.config.js (Turkish head) and entry-server.jsx (prerender of both languages).
 import { albumUrl, appleAlbumUrl, artistProfile, coverArt, musicCatalog, spotifyAlbumUrl } from '../data/music-catalog.js';
-import { TRACKS } from '../data/projects.js';
+import { projectUrl, TRACKS } from '../data/projects.js';
+import repos from '../data/repos.json' with { type: 'json' };
 
 const SITE = 'https://hasan-arthur-altuntas.com.tr';
 const NAME = 'Hasan Arthur Altuntaş';
@@ -46,7 +47,7 @@ function meta(lang) {
       description: `Official site of composer and pianist ${NAME}: orchestral takes on Crimson Desert, The Odyssey and Interstellar, plus the new ${kind} ${latest.title}.`,
       ogTitle: `${NAME} — Composer & Pianist`,
       ogDescription: 'Composer and pianist. Film and game music reworked for piano and orchestra, and pieces of his own.',
-      imageAlt: 'The words Hasan Arthur. beside a vinyl record with a gold label',
+      imageAlt: 'Hasan Arthur in large letters beside a turntable with a record on it',
       jobTitle: 'Composer and pianist',
       personDescription: 'Composer and pianist writing cinematic, orchestral and game-inspired music, who also builds open-source audio AI tools under CrownCode.',
     };
@@ -56,7 +57,7 @@ function meta(lang) {
     description: `Besteci ve piyanist ${NAME}’ın resmi sitesi: Crimson Desert, The Odyssey ve Interstellar yorumları ve yeni ${kind} ${latest.title}. Hemen dinle.`,
     ogTitle: `${NAME} — Besteci ve Piyanist`,
     ogDescription: 'Besteci ve piyanist. Piyano ve orkestra için yeniden düzenlenmiş film ve oyun müzikleri, kendi parçaları.',
-    imageAlt: 'Hasan Arthur. yazısı ve altın etiketli bir plak',
+    imageAlt: 'Büyük harflerle Hasan Arthur yazısı ve üzerinde plak duran bir pikap',
     jobTitle: 'Besteci ve piyanist',
     personDescription: 'Sinematik, orkestral ve oyun dünyalarından beslenen müzikler yazan besteci ve piyanist; CrownCode altında açık kaynak ses ve yapay zekâ araçları geliştiriyor.',
   };
@@ -230,7 +231,10 @@ export function llmsTxt() {
   const releases = musicCatalog
     .map((r) => `- [${r.title}](${albumUrl(r)}): ${kind[r.type]}${r.date ? `, ${r.date}` : r.year ? `, ${r.year}` : ''}`)
     .join('\n');
-  const projects = TRACKS.map((t) => `- [${t.name}](${t.url}): ${t.en} (${t.stack})`).join('\n');
+  const projects = TRACKS.map((t) => {
+    const url = projectUrl(t, repos, 'en');
+    return `- ${url ? `[${t.name}](${url})` : t.name}: ${t.en} (${t.stack})`;
+  }).join('\n');
   return `# ${NAME}
 
 > Composer and pianist from Türkiye writing cinematic, orchestral and game-inspired music, and building open-source audio AI tools under CrownCode.

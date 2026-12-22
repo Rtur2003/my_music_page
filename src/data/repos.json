@@ -1,27 +1,34 @@
 {
   "Rtur2003/CrownCode": {
-    "stars": 4,
+    "stars": 7,
     "language": "TypeScript",
-    "pushedAt": "2026-10-22"
+    "pushedAt": "2026-12-22"
+  },
+  "Rtur2003/FL-MCP": {
+    "stars": 15,
+    "language": "Python",
+    "pushedAt": "2026-12-22"
   },
   "Rtur2003/artemis": {
     "stars": 1,
     "language": null,
-    "pushedAt": "2026-09-12"
+    "pushedAt": "2026-09-12",
+    "closed": true
   },
   "Rtur2003/Music_With_MY_Hand": {
     "stars": 3,
     "language": "TypeScript",
-    "pushedAt": "2026-08-15"
+    "pushedAt": "2026-08-15",
+    "closed": true
   },
   "Rtur2003/Kognita": {
     "stars": 4,
     "language": "Python",
-    "pushedAt": "2025-12-01"
+    "pushedAt": "2026-12-22"
   },
   "Rtur2003/Claude-Code-Promts-Skills": {
-    "stars": 53,
+    "stars": 62,
     "language": "Python",
-    "pushedAt": "2026-09-22"
+    "pushedAt": "2026-12-22"
   }
 }

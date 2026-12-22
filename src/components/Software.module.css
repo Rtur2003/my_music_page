@@ -84,8 +84,8 @@
   transition: transform 0.35s var(--ease-out-expo), color 0.35s var(--ease-out-expo);
 }
 
-.track:hover { background-color: rgb(241 241 239 / 0.03); }
-.track:hover .name { color: var(--color-text-muted); }
+a.track:hover { background-color: rgb(241 241 239 / 0.03); }
+a.track:hover .name { color: var(--color-text-muted); }
 .track:hover .arrow { color: var(--color-text); transform: translate(4px, -4px); }
 .name { transition: color 0.35s var(--ease-out-expo); }
 
