@@ -8,6 +8,30 @@ const APPLE_ARTIST_ID = 1758593368;
 
 const SUFFIX = / - (Single|EP)$/;
 
+// Apple turns some callers away (403, 429) and one storefront may fail alone, so ask
+// with a plain identity and try the next storefront before giving up.
+const STOREFRONTS = ['&country=tr', '&country=us', ''];
+const APPLE_HEADERS = { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; music-page)' };
+
+async function lookup(entity, fetchImpl) {
+  let reason;
+  for (const storefront of STOREFRONTS) {
+    try {
+      const res = await fetchImpl(
+        `https://itunes.apple.com/lookup?id=${APPLE_ARTIST_ID}&entity=${entity}&limit=200${storefront}`,
+        { headers: APPLE_HEADERS, signal: AbortSignal.timeout(5000) },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { results } = await res.json();
+      if (!results?.length) throw new Error('empty answer');
+      return results;
+    } catch (error) {
+      reason = error;
+    }
+  }
+  throw new Error(`itunes ${entity}: ${reason.message}`);
+}
+
 // "Crimson Desert Going into Pywel(Remaster)" and "…Pywel (Remaster)" are the same record.
 // Titles made only of punctuation ("!", "?") keep their raw form so they stay distinct.
 function titleKey(title) {
@@ -33,11 +57,8 @@ export const PREVIEW_ORIGIN = 'https://audio-ssl.itunes.apple.com/';
 // The first track's preview of every release, by Apple collection id. Apple serves
 // these with CORS, so the page can read their spectrum.
 async function fetchApplePreviews(fetchImpl = fetch) {
-  const res = await fetchImpl(`https://itunes.apple.com/lookup?id=${APPLE_ARTIST_ID}&entity=song&limit=200&country=tr`);
-  if (!res.ok) throw new Error(`itunes songs: HTTP ${res.status}`);
-  const data = await res.json();
   const first = new Map();
-  for (const track of data.results) {
+  for (const track of await lookup('song', fetchImpl)) {
     if (track.wrapperType !== 'track' || !track.previewUrl?.startsWith(PREVIEW_ORIGIN)) continue;
     const seen = first.get(track.collectionId);
     if (!seen || track.trackNumber < seen.trackNumber) first.set(track.collectionId, track);
@@ -46,14 +67,12 @@ async function fetchApplePreviews(fetchImpl = fetch) {
 }
 
 export async function fetchAppleReleases(fetchImpl = fetch) {
-  const [res, previews] = await Promise.all([
-    fetchImpl(`https://itunes.apple.com/lookup?id=${APPLE_ARTIST_ID}&entity=album&limit=200&country=tr`),
+  const [albums, previews] = await Promise.all([
+    lookup('album', fetchImpl),
     // Previews are a bonus: without them the page falls back to the embeds.
     fetchApplePreviews(fetchImpl).catch(() => new Map()),
   ]);
-  if (!res.ok) throw new Error(`itunes: HTTP ${res.status}`);
-  const data = await res.json();
-  return data.results
+  return albums
     .filter((r) => r.wrapperType === 'collection' && r.artistId === APPLE_ARTIST_ID && r.artworkUrl100)
     .map((collection) => {
       const release = normalizeApple(collection);
