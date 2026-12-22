@@ -9,7 +9,9 @@
 .artwork { position: relative; isolation: isolate; grid-column: 2; grid-row: 1; width: min(100%, 52svh); justify-self: center; transform: rotate(-3deg); box-shadow: 0 0 0 1px rgb(255 255 255 / .09), 15px 35px 70px #0008; }
 /* The record behind each sleeve, photographed from the hero's 3D model. GSAP slides it out;
    only the label turns with the scroll, because the light on the grooves stays put. */
-.panelDisc { position: absolute; inset: 3%; z-index: -1; display: grid; place-items: center; border-radius: 50%; background: url('/assets/images/record-800.webp') center / cover; box-shadow: 20px 30px 60px #0008; transform: translateX(4%); }
+.panelDisc { position: absolute; inset: 3%; z-index: -1; display: grid; place-items: center; border-radius: 50%; background: url('/assets/images/record-800.webp') center / cover; transform: translateX(4%); }
+/* A gradient, not a box-shadow: blurring a circle this large stalls the scroll. */
+.panelDisc::before { content: ''; position: absolute; z-index: -1; inset: -12%; translate: 20px 30px; border-radius: 50%; background: radial-gradient(closest-side, #000a 72%, transparent); }
 .panelDisc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
 .panelMark { width: 33%; aspect-ratio: 1; background: url('/assets/images/logo-mark-112.webp') 50% 16% / 22% no-repeat; }
 .artwork img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }

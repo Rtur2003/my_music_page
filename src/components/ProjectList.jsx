@@ -79,13 +79,15 @@ export default function ProjectList() {
               timeline.fromTo(panel.querySelector(`.${styles.panelDisc}`), { xPercent: 4 }, { xPercent: 40, ...drift }, start)
                 .fromTo(panel.querySelector(`.${styles.panelMark}`), { rotation: 0 }, { rotation: 220, ...drift }, start);
               if (index === 0) return;
-              timeline.to(panels[index - 1], { autoAlpha: 0, duration: 0.65 }, start)
+              // One title leaves before the next arrives: two at once cannot be read.
+              timeline.to(panels[index - 1].querySelector(`.${styles.info}`), { opacity: 0, y: -26, duration: 0.28, ease: 'power1.in' }, start)
+                .to(panels[index - 1], { autoAlpha: 0, duration: 0.65 }, start)
                 .fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.65 }, start)
                 .fromTo(panel.querySelector(`.${styles.artwork}`),
                   { yPercent: 15, rotation: 7, scale: 0.94 },
                   { yPercent: 0, rotation: -3, scale: 1, duration: 0.8, ease: 'power2.out' }, start)
                 .fromTo(panel.querySelector(`.${styles.info}`),
-                  { y: 26 }, { y: 0, duration: 0.8, ease: 'power2.out' }, start);
+                  { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, start + 0.28);
             });
             timeline.fromTo(`.${styles.progress} span`, { scaleX: 0 },
               { scaleX: 1, duration: 3.3, ease: 'none' }, 0);
