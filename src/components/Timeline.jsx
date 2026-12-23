@@ -91,7 +91,7 @@ export default function Timeline({ releases, chosen, current, playing, onSeek, o
         tabIndex={0}
         role="slider"
         aria-orientation="horizontal"
-        aria-label={en ? 'Releases by date. Arrow keys browse, Enter plays.' : 'Tarihe göre yayınlar. Ok tuşlarıyla gezin, Enter ile çal.'}
+        aria-label={en ? 'Recordings by date. Arrow keys browse, Enter plays.' : 'Tarihe göre kayıtlar. Ok tuşlarıyla gezin, Enter ile çal.'}
         aria-valuemin={1}
         aria-valuemax={marks.length}
         aria-valuenow={at + 1}

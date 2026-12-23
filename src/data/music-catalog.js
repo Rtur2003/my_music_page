@@ -46,6 +46,14 @@ export const featured = FEATURED.flatMap(({ id, name }) => {
 export const shortTitle = (release) => FEATURED.find(({ id }) => id === release.id)?.name
   ?? (release.title.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || release.title);
 
+// Sizes a title for the display face: how long it is, and roughly how wide its longest word is
+// in em, so that the style sheet can keep every word whole.
+const emOf = (letter) => (/[mwMW]/.test(letter) ? 1 : /\p{Lu}/u.test(letter) ? 0.73 : 0.62);
+export const fitTitle = (title) => ({
+  'data-long': title.length > 36 ? 'very' : title.length > 22 ? 'quite' : undefined,
+  style: { '--word': Math.max(1, ...title.split(/[\s-]+/).map((word) => [...word].reduce((sum, letter) => sum + emOf(letter), 0))).toFixed(2) },
+});
+
 // First and last release year of a catalog (null when no release is dated).
 export function yearRange(list) {
   const years = list.map((r) => r.year ?? Number(String(r.date).slice(0, 4))).filter(Number.isFinite);

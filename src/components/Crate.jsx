@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { albumService, albumUrl, coverArt, featured, shortTitle, yearRange } from '../data/music-catalog';
+import { albumService, albumUrl, coverArt, featured, fitTitle, shortTitle, yearRange } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
 import { usePlayer } from '../player/PlayerContext';
 import { useScene } from '../three/useScene';
@@ -81,7 +81,7 @@ export default function Crate({ en }) {
             <h2>{en ? 'Discography' : 'Diskografi'}</h2>
             <span>
               {live && <i className="live-dot" aria-hidden="true" />}
-              {releases.length} {en ? 'releases' : 'yayın'}
+              {releases.length} {en ? 'recordings' : 'kayıt'}
               {live && updatedAt && ` · ${en ? 'updated' : 'güncellendi:'} ${dateOf({ date: updatedAt }, { day: 'numeric', month: 'long' })}`}
             </span>
           </div>
@@ -107,7 +107,7 @@ export default function Crate({ en }) {
                 key={`${attempt} ${releases.length} ${releases[0].id}`}
                 rootRef={rootRef}
                 releases={releases}
-                card={years ? `${years[0]}–${years[1]}` : `${releases.length} ${en ? 'records' : 'kayıt'}`}
+                card={years ? `${years[0]}–${years[1]}` : `${releases.length} ${en ? 'recordings' : 'kayıt'}`}
                 describe={(r) => ({ title: r.title, year: r.year, kind: kinds[r.type], tracks: tracksOf(r) })}
                 chosen={chosen}
                 onDeck={onDeck}
@@ -126,7 +126,7 @@ export default function Crate({ en }) {
               {chosen + 1} / {releases.length}
               {isFeatured && <span>{en ? 'Selected recording' : 'Seçili kayıt'}</span>}
             </p>
-            <h3 key={release.id} className={styles.title} data-long={name.length > 22 ? '' : undefined}>{name}</h3>
+            <h3 key={release.id} className={styles.title} {...fitTitle(name)}>{name}</h3>
             <p className={styles.facts}>
               {name !== release.title && <span className={styles.full}>{release.title}</span>}
               {[kinds[release.type], dateOf(release, { day: 'numeric', month: 'long', year: 'numeric' }), tracksOf(release)].filter(Boolean).join(' · ')}

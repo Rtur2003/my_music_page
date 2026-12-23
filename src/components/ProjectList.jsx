@@ -45,7 +45,7 @@ export default function ProjectList() {
       <div id="discography" className={`${styles.catalog} defer-render`}>
         <div className="section-head">
           <h3>{en ? 'Index of the crate' : 'Kasanın listesi'}</h3>
-          <div className={styles.filters} role="group" aria-label={en ? 'Filter releases' : 'Yayınları filtrele'}>
+          <div className={styles.filters} role="group" aria-label={en ? 'Filter recordings' : 'Kayıtları filtrele'}>
             {[
               ['all', en ? 'All' : 'Tümü'],
               ['albums', en ? 'Albums' : 'Albümler'],

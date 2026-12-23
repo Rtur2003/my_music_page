@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { fetchAppleReleases, mergeReleases, titleKey } from '../shared/catalog';
+import { fitTitle } from '../src/data/music-catalog';
 
 const ARTIST = 1758593368;
 const album = (id, name, more = {}) => ({
@@ -79,6 +80,13 @@ describe('merge', () => {
     expect(titleKey('Yağmur - EP')).toBe(titleKey('Yagmur'));
     expect(titleKey('Işık')).toBe(titleKey('Isik'));
     expect(titleKey('Işık')).not.toBe(titleKey('Şk'));
+  });
+
+  test('big type knows how long a title and its longest word are', () => {
+    expect(fitTitle('REFLECTIONS').style['--word']).toBe('8.03');
+    expect(fitTitle('Heathens-Cover').style['--word']).toBe(fitTitle('Heathens').style['--word']);
+    expect(fitTitle('QUIET ACHE')['data-long']).toBeUndefined();
+    expect(fitTitle('The Odyssey Soundtrack & Score Remaster')['data-long']).toBe('very');
   });
 
   test('titles made of punctuation stay apart', () => {

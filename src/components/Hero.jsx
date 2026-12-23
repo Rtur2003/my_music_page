@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ArrowDown, ArrowUpRight, Disc3, Pause, Play } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
-import { artistProfile, coverArt, yearRange } from '../data/music-catalog';
+import { artistProfile, coverArt, fitTitle, shortTitle, yearRange } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
 import { usePlayer } from '../player/PlayerContext';
 import { useScene } from '../three/useScene';
@@ -36,7 +36,8 @@ export default function Hero() {
   const onDeck = release ?? releases[picked] ?? latest;
   const latestPlaying = playing && release?.id === latest.id;
   const kindOf = { album: english ? 'album' : 'albüm', ep: 'EP', single: 'single' };
-  const latestKind = kindOf[latest.type] ?? (english ? 'release' : 'yayın');
+  const cueName = shortTitle(onDeck);
+  const latestKind = kindOf[latest.type] ?? (english ? 'recording' : 'kayıt');
   const tracks = onDeck.tracks && (english ? `${onDeck.tracks} ${onDeck.tracks === 1 ? 'track' : 'tracks'}` : `${onDeck.tracks} parça`);
   const kind = { album: english ? 'Album' : 'Albüm', ep: 'EP', single: 'Single' }[onDeck.type];
 
@@ -149,7 +150,7 @@ export default function Hero() {
           {playing && <i className="live-dot" aria-hidden="true" />}
           {playing ? (english ? 'Playing' : 'Çalıyor') : (english ? 'On the deck' : 'Plakta')}
         </span>
-        <h2 className={styles.cueTitle}>{onDeck.title}</h2>
+        <h2 className={styles.cueTitle} {...fitTitle(cueName)}>{cueName}</h2>
         <span className={styles.cueFacts}>{[kind, onDeck.year, tracks].filter(Boolean).join(' · ')}</span>
         <div className={styles.cueActions}>
           <button type="button" className={styles.listen} onClick={() => play(onDeck)}>

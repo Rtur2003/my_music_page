@@ -28,7 +28,10 @@
 .cue { position: absolute; z-index: 3; left: var(--gutter); bottom: clamp(100px, 13vh, 130px); display: grid; justify-items: start; gap: 14px; max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }
 .cue::before { content: ''; position: absolute; z-index: -1; inset: -20vh -36vw -34vh -40vw; background: radial-gradient(closest-side, rgb(11 11 12 / .97) 52%, rgb(11 11 12 / .72) 72%, transparent); pointer-events: none; }
 .cueState { font-size: 14px; font-weight: 600; }
-.cueTitle { font-family: var(--font-display); font-size: clamp(38px, 4.6vw, 76px); font-weight: 800; font-stretch: 110%; line-height: .95; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
+/* --word: width of the longest word in em. No word may break. */
+.cueTitle { --size: clamp(38px, 4.6vw, 76px); --room: min(34rem, 44vw); font-family: var(--font-display); font-size: min(var(--size), var(--room) / var(--word)); font-weight: 800; font-stretch: 110%; line-height: .95; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
+.cueTitle[data-long] { --size: clamp(30px, 3.2vw, 52px); line-height: 1.02; letter-spacing: -.03em; }
+.cueTitle[data-long='very'] { --size: clamp(28px, 2.9vw, 46px); }
 .cueFacts { font-size: 14px; color: rgb(241 241 239 / .84); font-variant-numeric: tabular-nums; }
 .cueActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 8px; }
 .swap { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; font-size: 14px; }
@@ -83,6 +86,8 @@
 }
 @media (max-width: 800px) {
   .frame { padding: 105px var(--gutter) calc(32px + env(safe-area-inset-bottom) + var(--dock, 0px)); }
+  .cueTitle { --room: calc(100vw - 2 * var(--gutter)); }
+  .cueTitle[data-long] { --size: clamp(26px, 7vw, 40px); }
   .cue { max-width: none; right: var(--gutter); bottom: calc(28px + env(safe-area-inset-bottom) + var(--dock, 0px)); gap: 10px; }
   .topline { font-size: 12px; }
   .topline span { display: none; }
