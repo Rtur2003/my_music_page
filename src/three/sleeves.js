@@ -133,7 +133,7 @@ const COLOUR = /* glsl */ `
     // The print is a hair paler where the card is folded.
     vec2 edge = min(vCover, 1.0 - vCover) * 315.0;
     float fold = 1.0 - smoothstep(0.0, 1.1, min(edge.x, edge.y));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), fold * 0.1 * cardNoise(vCover * 60.0 + vWear));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), fold * mix(0.03, 0.1, smoothstep(0.97, 1.0, vCover.y)) * cardNoise(vCover * 60.0 + vWear));
     // Years in a full crate: the record rubs a broad, faint ring into the print, heavier on the
     // side it leans on. No two covers are worn alike, and some hardly at all.
     float age = cardHash(vec2(vWear, 11.0));
@@ -173,6 +173,14 @@ reflectedLight.indirectDiffuse *= cardShade;
 reflectedLight.indirectSpecular *= cardShade * cardShade * 0.34; // matt laminate: a sheen, not a veil over the print
 reflectedLight.directDiffuse *= mix(1.0, cardShade, 0.72);
 reflectedLight.directSpecular *= cardShade;
+if (vPart.x > 1.5) {
+  // An edge of card shows where the light falls on it. All four alike would look drawn.
+  float lit = mix(0.25, 1.0, max(dot(normal, (viewMatrix * vec4(-0.5, 0.86, 0.0, 0.0)).xyz), 0.0));
+  reflectedLight.indirectDiffuse *= lit;
+  reflectedLight.indirectSpecular *= lit;
+  reflectedLight.directDiffuse *= lit;
+  reflectedLight.directSpecular *= lit;
+}
 `;
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>

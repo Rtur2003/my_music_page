@@ -312,8 +312,8 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
   }
 
   // ---- Records on their way. Out through the open side of the sleeve, over in an arc, level on
-  // the way, down onto the spindle. The way back ends in the top of the sleeve: from the side of
-  // the deck, round the corner of the opening, so that the cover behind it stays in sight.
+  // the way, down onto the spindle. The way back ends beside the crate: in over its side board, as
+  // low as that allows, behind the cover of its sleeve and down.
   const from = new Vector3();
   const over = new Vector3();
   const above = new Vector3();
@@ -328,14 +328,10 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     return a.multiplyScalar(s * s * s).addScaledVector(b, 3 * s * s * t).addScaledVector(c, 3 * s * t * t).addScaledVector(d, t * t * t);
   };
   const RADIUS = 1.5;
-  // How far to the side the record may be while its lower edge is `deep` in the opening.
-  const beside = (deep) => {
-    const half = Math.sqrt(Math.max(2 * RADIUS * Math.min(deep, RADIUS) - Math.min(deep, RADIUS) ** 2, 0));
-    return Math.min((SIDE / 2 - half) * 0.94, 1.3);
-  };
-  // In the plane of its sleeve: `out` to the open side, `up` out of the top.
-  function inSleeve(matrix, sleeve, out, up) {
-    matrix.copy(sleeve).multiply(place.makeTranslation(out, SIDE / 2 + up, up ? -0.012 - 0.04 * parted : 0));
+  // In the plane of its sleeve: `out` to the open side, `up` out of the top, `behind`
+  // the middle: on its way in it keeps clear of the cover, which bends.
+  function inSleeve(matrix, sleeve, out, up, behind = 0) {
+    matrix.copy(sleeve).multiply(place.makeTranslation(out, SIDE / 2 + up, behind));
     return matrix.multiply(place.makeRotationX(Math.PI / 2)).multiply(place.makeRotationY(-out * 0.6)); // it rolls
   }
   const onPlatter = () => {
@@ -386,21 +382,12 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     if (coming) {
       const { matrix } = coming.disc.node;
       const sleeve = place2.multiplyMatrices(group.matrixWorld, frames[itemOf[coming.i]]);
-      const { t, behind } = coming;
-      let [aside, height, lift] = [0, 0, 1];
-      if (behind) {
-        // The chosen cover hides its sleeve: in from the side, as low as the board allows.
-        const { elements } = frames[itemOf[coming.i]];
-        height = ((board(elements[14]) + 0.08 + RADIUS - elements[13]) / elements[5] - SIDE / 2) * (1 - ease(part(t, 0.8, 1)));
-        aside = inward(part(t, 0.52, 0.82));
-        lift = part(t, 0, 0.52);
-        lift *= lift * (2 - lift);
-      } else {
-        height = SIDE * (1 - part(t, 0.62, 0.98) ** 1.4);
-        aside = beside(SIDE / 2 + RADIUS - height);
-        lift = ease(part(t, 0, 0.7));
-      }
-      inSleeve(matrix, sleeve, aside, height);
+      const { t } = coming;
+      const { elements } = frames[itemOf[coming.i]];
+      const height = ((board(elements[14]) + 0.08 + RADIUS - elements[13]) / elements[5] - SIDE / 2) * (1 - ease(part(t, 0.8, 1)));
+      const flight = part(t, 0, 0.52);
+      const lift = flight * flight * (2 - flight);
+      inSleeve(matrix, sleeve, inward(part(t, 0.52, 0.82)), height, -0.055);
       // A heavy disc: it comes off flat, and swings upright on the way.
       const free = ease(part(lift, 0.08, 1));
       if (lift < 1) {
@@ -408,10 +395,10 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
         onPlatter();
         from.copy(end);
         over.copy(end).add(spot.set(-0.2, 1.15, 0));
-        spot.copy(above).add(behind ? end.set(1.2, 0, 0) : end.set(1.9, -0.5, 1.4));
+        spot.copy(above).add(end.set(1.2, 0, 0));
         matrix.compose(arc(from, over, spot, above, lift), level.slerp(turned, free), one);
       }
-      pose(coming.disc, sleeve, !behind && t > 0.62 ? SIDE / 2 - height : -9, 1 - free, true);
+      pose(coming.disc, sleeve, -9, 1 - free, true);
     }
   }
 

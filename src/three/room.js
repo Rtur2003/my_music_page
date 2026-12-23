@@ -53,7 +53,7 @@ export async function createRoom(canvas, { onLost, ...hands }) {
   const table = createTable(TABLE, [
     { at: [0.4, -0.3], reach: 6.2, foot: [-2.06, -1.32, 2.39, 2.12] },
     { at: [CRATE_X, CRATE_Z], reach: 6.8, foot: [CRATE_X - 1.78, CRATE_Z - 1.8, CRATE_X + 1.78, CRATE_Z + 1.8] },
-  ]);
+  ], [-1.62, -2.95, 1.53, -2.36]);
   scene.add(table.mesh);
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -113,6 +113,8 @@ export async function createRoom(canvas, { onLost, ...hands }) {
       if (crate.group.visible !== on) crate.show(on);
       deck.takeSleeve(on);
     }
+    // It has left the table as soon as it moves.
+    table.stand(deck.sleeve.standing * Math.max(1 - 8 * (1 - (crate?.group.visible ? crate.lent : 1)), 0));
     if (Math.abs(t - lit) < 0.0005) return;
     lit = t;
     const [a, b] = [SUN.deck, SUN.crate];

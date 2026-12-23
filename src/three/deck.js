@@ -366,7 +366,7 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
     },
     setDistant(share) { distant = share; },
     // The sleeve behind the deck, for the crate to take over: it goes there with the camera.
-    sleeve: { stand, thick: SLEEVE.thick, get there() { return !atEnd && camera.aspect > 0.95; } },
+    sleeve: { stand, thick: SLEEVE.thick, get there() { return !atEnd && camera.aspect > 0.95; }, get standing() { return this.there ? Math.max(1 - swap * 8, 0) : 0; } },
     takeSleeve(on) { taken = on; },
     // Changing the record: the arm goes to its rest, the record is lifted off, another one lands.
     clear() { clearing = true; },

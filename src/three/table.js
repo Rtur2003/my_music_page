@@ -7,6 +7,8 @@ const PARS = /* glsl */ `
 uniform vec2 uPoolAt[2];
 uniform vec2 uPool[2];
 uniform vec4 uFoot[2];
+uniform vec4 uCard;
+uniform float uStands;
 uniform float uCast;
 varying vec2 vTop;
 float speck(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -40,7 +42,7 @@ float shade = 1.0;
 `;
 const COLOUR = /* glsl */ `
 {
-  shade = under(uFoot[0], 1.0) * under(uFoot[1], step(0.001, uPool[1].y));
+  shade = under(uFoot[0], 1.0) * under(uFoot[1], step(0.001, uPool[1].y)) * under(uCard, uStands);
   // Oak, stained nearly black: long quiet figure, and pores that only show from close up.
   float fibre = 0.5;
   float near = 1.0 - smoothstep(0.35, 1.1, fwidth(vTop.y) * 60.0);
@@ -76,12 +78,15 @@ float softShadow(sampler2DShadow map, vec2 size, float strength, float bias, flo
 `;
 
 // `spots`: two of { at: [x, z], reach, foot: [x0, z0, x1, z1] }; light(0) leaves only the first lit.
-export function createTable(y, spots) {
+// `card`: where the sleeve stands that comes and goes; stand(0) while it is away.
+export function createTable(y, spots, card) {
   const uniforms = {
     uPoolAt: { value: spots.map(({ at }) => new Vector2(...at)) },
     uPool: { value: spots.map(({ reach }, i) => new Vector2(reach, i ? 0 : 1)) },
     uCast: { value: 0 },
     uFoot: { value: spots.map(({ foot }) => new Vector4(...foot)) },
+    uCard: { value: new Vector4(...card) },
+    uStands: { value: 0 },
   };
   const material = new MeshStandardMaterial({ name: 'table', color: '#151518', roughness: 0.9, transparent: true, depthWrite: false, dithering: true });
   material.onBeforeCompile = (shader) => {
@@ -111,5 +116,6 @@ export function createTable(y, spots) {
       uniforms.uPool.value[1].y = share * 0.68;
       uniforms.uCast.value = share * 0.75;
     },
+    stand(share) { uniforms.uStands.value = share; },
   };
 }
