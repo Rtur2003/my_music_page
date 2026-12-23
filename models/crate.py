@@ -27,7 +27,7 @@ M = {
     # and the page draws the veneers of each along its own axis.
     'plyX': k.material('plyX', '#6d563f', rough=0.62),  # cut edges of boards that face sideways
     'plyY': k.material('plyY', '#6d5640', rough=0.62),  # cut edges of boards that face the viewer
-    'brass': k.material('brass', '#c79a4a', metal=1.0, rough=0.3),
+    'brass': k.material('brass', '#a88350', metal=1.0, rough=0.36),
     'slot': k.material('slot', '#171310', rough=0.8),
     'rubber': k.material('rubber', '#141415', rough=0.85),
 }
@@ -132,13 +132,13 @@ frame = k.group('cardFrame', crate, (0, -half_d - T, CARD_Z), (90, 0, 0))
 opening = k.rrect(96, 34, 1.2, seg=3)
 k.add('frame', k.plate(k.rrect(140, 46, 5, seg=8), 0, 2.4, [(opening, None, 0.8)], bevel=0.8, steps=3), M['brass'], frame, weighted=True)
 # The lower lip rolls forward: this is where a finger pulls the drawer, or the crate.
-lip = k.smooth_path([(-46, -20.6, 1.6), (-20, -20.9, 3.6), (0, -21, 4.2), (20, -20.9, 3.6), (46, -20.6, 1.6)], 6)
-k.add('lip', k.sweep(lip, lambda t: 0.7 + 1.1 * math.sin(math.pi * t), 12), M['brass'], frame)
+lip = [(x, -21, 1.2 + 2.6 * (1 - (x / 47) ** 2)) for x in range(-47, 48, 2)]
+k.add('lip', k.sweep(lip, lambda t: 1.35 * min(1, 14 * min(t, 1 - t) + 0.2), 12), M['brass'], frame)
 for sx in (-1, 1):
     turn = 24 if sx < 0 else -61
-    head = k.lathe(k.soft([(0, 4.2), (2.6, 3.95), (4.1, 2.9), (4.3, 2.3), (0, 2.3)], 0.5, 3), 32)
+    head = k.lathe(k.soft([(0, 3.0), (3.9, 3.0), (4.3, 2.3), (0, 2.3)], 0.25, 3), 40)
     k.add(f'screw{sx}', head, M['brass'], frame, (sx * 59, 0, 0))
-    k.add(f'slot{sx}', k.slab(k.rrect(7.6, 0.95, 0.2, seg=1), 3.2, 4.27, 0), M['slot'], frame, (sx * 59, 0, 0), (0, 0, turn))
+    k.add(f'slot{sx}', k.slab(k.rrect(7.6, 0.95, 0.2, seg=1), 2.5, 3.03, 0), M['slot'], frame, (sx * 59, 0, 0), (0, 0, turn))
 
 # ---- Output -----------------------------------------------------------------------
 tri = k.triangles()

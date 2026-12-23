@@ -20,6 +20,19 @@ float shelter(vec3 p) {
 }
 `;
 
+// Glue lines around the fingers, where two boards take turns every 20 mm at a corner.
+const JOINT = /* glsl */ `
+float joint(vec3 p, float cutEdge) {
+  vec2 over = vec2(abs(p.x) - 1.63, abs(p.z) - 1.65);
+  if (min(over.x, over.y) < -0.004 || p.y > mix(2.6, 1.6, step(0.0, p.z))) return 1.0;
+  float wide = fwidth(p.y);
+  float level = abs(fract((p.y - 0.08) / 0.2 + 0.5) - 0.5) * 0.2;
+  float upright = cutEdge > 0.5 ? min(abs(over.x), abs(over.y)) : 1.0;
+  float line = 1.0 - smoothstep(0.002, 0.004 + wide, min(level, upright));
+  return 1.0 - line * 0.7 * min(1.0, 0.006 / wide);
+}
+`;
+
 // The cut edge of 12 mm birch ply: seven veneers, long grain and end grain in turn.
 const ply = (depth, along, up) => /* glsl */ `
     float layer = clamp(${depth}, 0.0, 0.999) * 7.0;
@@ -30,7 +43,7 @@ const ply = (depth, along, up) => /* glsl */ `
     float pores = cloud(cut * vec2(150.0, 150.0) + floor(layer) * 9.0);
     float streaks = cloud(cut * vec2(9.0, 9.0) + floor(layer) * 5.0);
     float shade = mix(1.12 + (streaks - 0.5) * 0.16, 0.7 + (pores - 0.5) * 0.4, turned) * (1.0 - glue * 0.38);
-    diffuseColor.rgb *= mix(0.88, shade, clear) * (0.9 + cloud(cut * 2.3) * 0.2);
+    diffuseColor.rgb *= mix(0.88, shade, clear) * (0.9 + cloud(cut * 2.3) * 0.2) * joint(vGrain, 1.0);
     roughnessFactor += turned * clear * 0.14;
     diffuseColor.rgb *= shelter(vGrain);`;
 
@@ -60,9 +73,22 @@ const SURFACES = {
     fibre = mix(0.5, fibre, near);
     diffuseColor.rgb *= mix(vec3(0.45), vec3(2.1, 1.75, 1.5), figure * 0.6 + fibre * 0.4);
     roughnessFactor += (fibre - 0.5) * 0.36 - figure * 0.12;
+    diffuseColor.rgb *= joint(vGrain, 0.0);
     diffuseColor.rgb *= shelter(vGrain);`,
+  // Drawn over with fine wire, sideways.
+  brass: /* glsl */ `
+    float wire = cloud(vec2(vGrain.x * 7.0, vGrain.y * 330.0)) * 0.6 + cloud(vec2(vGrain.x * 19.0, vGrain.y * 640.0)) * 0.4;
+    float seen = 1.0 - smoothstep(0.3, 1.1, fwidth(vGrain.y) * 330.0);
+    roughnessFactor += (wire - 0.5) * 0.2 * seen + (cloud(vGrain.xy * 5.0) - 0.5) * 0.1;
+    diffuseColor.rgb *= 0.92 + (wire - 0.5) * 0.3 * seen;`,
   plyX: ply('(abs(vGrain.x) - 1.63) / 0.12', 'vGrain.z', 'vGrain.y'),
   plyY: ply('(abs(vGrain.z) - 1.65) / 0.12', 'vGrain.x', 'vGrain.y'),
+};
+
+// Rolled sheet is never quite flat: its slight belly lets the light run across it.
+const NORMALS = {
+  brass: /* glsl */ `
+    normal = normalize(normal + mat3(viewMatrix) * vec3(vGrain.x * 0.42, (vGrain.y - 0.92) * 0.8, 0.0));`,
 };
 
 export function grain(material, surface) {
@@ -71,8 +97,9 @@ export function grain(material, surface) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vGrain;\nvarying vec3 vFacing;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = (modelMatrix * vec4(position, 1.0)).xyz;\nvFacing = mat3(modelMatrix) * normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${NOISE}${SHELTER}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{${SURFACES[surface]}\n}`);
+      .replace('#include <common>', `#include <common>\n${NOISE}${SHELTER}${JOINT}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{${SURFACES[surface]}\n}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMALS[surface] ?? ''}`);
   };
   material.customProgramCacheKey = () => `grain-${surface}`;
 }

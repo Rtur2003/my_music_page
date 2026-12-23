@@ -224,8 +224,9 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
 }
 
 // A pool of light on a dark floor, with the soft dark patch an object leaves under itself.
-// `draw(ctx)` fills the footprint, in scene units around the circle's centre.
-export function lightPool({ radius, color, at, softness, draw }) {
+// `draw(ctx)` fills the footprint, in scene units around the circle's centre; `contact`
+// is the blur of the darkest line, right where the object touches the floor.
+export function lightPool({ radius, color, at, softness, contact, draw }) {
   const size = 512;
   const paint = (background, work) => {
     const canvas = document.createElement('canvas');
@@ -246,7 +247,7 @@ export function lightPool({ radius, color, at, softness, draw }) {
     ctx.translate(size / 2, size / 2);
     ctx.scale(size / 2 / radius, size / 2 / radius);
     ctx.fillStyle = 'rgb(0 0 0 / .62)';
-    for (const [blur, alpha] of [[softness, 1], [softness / 3, 0.75]]) {
+    for (const [blur, alpha] of [[softness, 1], [softness / 3, 0.75], ...(contact ? [[contact, 1], [contact, 1]] : [])]) {
       ctx.filter = `blur(${blur}px)`;
       ctx.globalAlpha = alpha;
       draw(ctx);

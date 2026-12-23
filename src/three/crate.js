@@ -15,18 +15,19 @@ const SIDE = 3.15;
 const DIVIDER = 1.4; // mm
 const DRAG = 26; // pixels of pull per sleeve
 const PEEK = 9; // mm that a packed sleeve comes up under the pointer
-const CLEAR = 2.08; // `slide` at which the record has left its sleeve
+const LOOK = 0.62; // how far the record of the chosen sleeve looks out
+const CLEAR = 3.16; // where it has left its sleeve
 const TRIP = [1.15, 0.8]; // seconds from the sleeve to the turntable: the first time, and after that
 
 // Camera: [eye, target, field of view], from first sight to browsing. One unit is 100 mm.
 const SHOTS = {
   wide: {
-    far: [[-7.6, 9.4, 17.2], [-2.3, 1.95, 0], 27],
-    near: [[-6.2, 7.7, 15.7], [-2.26, 2.42, 0.1], 27],
+    far: [[-7.4, 10.6, 16.4], [-2.3, 1.9, 0], 27],
+    near: [[-6, 9.5, 14.9], [-2.26, 2.3, 0.1], 27],
   },
   tall: {
-    far: [[-3.6, 9.4, 18.6], [0.42, 2.2, 0], 27],
-    near: [[-2.9, 8.4, 16.8], [0.42, 2.72, 0], 27],
+    far: [[-3.6, 10.9, 17.8], [0.24, 2.1, 0], 27],
+    near: [[-2.9, 9.9, 15.9], [0.24, 2.55, 0], 27],
   },
 };
 
@@ -62,7 +63,7 @@ function yearCard(year, place, paper) {
     new MeshStandardMaterial({
       roughness: 0.85, transparent: true, polygonOffset: true, polygonOffsetFactor: -2,
       map: paint(460, 135, (ctx, w, h) => {
-        ctx.fillStyle = '#17171a';
+        ctx.fillStyle = '#e2dfd6';
         ctx.font = '700 84px Archivo, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -86,9 +87,10 @@ function record() {
   const label = new Mesh(new CircleGeometry(0.5, 72, 0, Math.PI * 2), new MeshPhysicalMaterial({ name: 'label', color: '#e9e8e4', roughness: 0.9, specularIntensity: 0.15 }));
   label.rotation.x = -Math.PI / 2;
   label.position.y = 0.0118;
-  disc.castShadow = disc.receiveShadow = true;
+  // Its shadow would lie on the floor as a loose oval, away from everything.
+  disc.receiveShadow = true;
   node.add(disc, label);
-  return { node, vinyl, label: label.material };
+  return { node, vinyl, labelMesh: label, label: label.material };
 }
 
 // `releases`: newest first, each with { id, title, year, type, tracks }. `card`: what the
@@ -120,24 +122,30 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   // Sleeves stand a few millimetres apart: a looser shadow keeps stripes off the covers.
   sun.shadow.normalBias = 0.035;
   sun.shadow.bias = -0.0009;
+  sun.shadow.radius = 11;
   model.traverse((node) => {
-    if (node.isMesh && ['stain', 'plyX', 'plyY'].includes(node.material.name)) grain(node.material, node.material.name);
+    if (node.isMesh && ['stain', 'plyX', 'plyY', 'brass'].includes(node.material.name)) grain(node.material, node.material.name);
   });
   reflect(scene, materials.brass, 1.7);
   reflect(scene, materials.stain, 0.6);
 
   const floor = lightPool({
-    radius: 7.4, color: '#151518', at: [0, 0, 0], softness: 12,
+    radius: 6.8, color: '#151518', at: [0, 0, 0], softness: 12, contact: 1.6,
     draw: (ctx) => ctx.fillRect(-1.78, -1.8, 3.56, 3.6),
   });
+  floor.material.dithering = true;
   floor.material.opacity = 0.68; // the crate, not the floor, is what the light is for
   scene.add(model, floor);
 
   const note = new Mesh(new PlaneGeometry(0.99, 0.37), new MeshStandardMaterial({
     roughness: 0.86,
     map: paint(990, 370, (ctx, w, h) => {
-      ctx.fillStyle = '#e6e3da';
+      ctx.fillStyle = '#dcd6c6';
       ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2600; i++) {
+        ctx.fillStyle = i % 2 ? 'rgb(255 252 240 / .16)' : 'rgb(96 82 58 / .1)';
+        ctx.fillRect((uneven(i, 5) + 1) * w / 2, (uneven(i, 6) + 1) * h / 2, 2 + i % 9, 1.5);
+      }
       ctx.fillStyle = '#17171a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -153,7 +161,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   const items = [];
   const itemOf = [];
   const years = [];
-  const paper = new MeshStandardMaterial({ color: '#d9d6cd', roughness: 0.82 });
+  const paper = new MeshStandardMaterial({ color: '#2b2927', roughness: 0.88 });
   releases.forEach((entry, i) => {
     if (i && entry.year && entry.year !== releases[i - 1].year) {
       const node = yearCard(String(entry.year), years.length % 3, paper);
@@ -175,6 +183,9 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   const disc = record();
   disc.node.visible = false;
   disc.node.matrixAutoUpdate = false;
+  // Upright it would mirror the panel behind the camera and turn grey. Turned, the studio draws
+  // the two bright wedges that black lacquer shows.
+  const studio = reflect(scene, disc.vinyl.material, 1.35).envMapRotation = new Euler(0, 1.6, 0);
   scene.add(disc.node);
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -185,7 +196,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   let hovered = -1; // item under the pointer
   const peek = new Float32Array(items.length);
   let onDeck = -1; // the release whose record is on the turntable
-  // The one record to be seen: whose it is, how far it looks out of its sleeve (0 to 1),
+  // The one record to be seen: whose it is, how much of LOOK it looks out of its sleeve (0 to 1),
   // and how far it is on its way to the turntable (0 to 1).
   let owner = 0;
   let slide = 1;
@@ -203,16 +214,16 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     const { lean, rise, bow, foot, size } = rack;
     items.forEach(({ node, sleeve, thick }, i) => {
       const up = (rise[i] + peek[i]) * MM;
-      // A sleeve in the hand comes upright and turns a little towards the viewer.
+      // A sleeve in the hand leans on the pack behind and turns a little towards the viewer.
       const drawn = ease(Math.min(rise[i] / liftOf(i), 1));
-      const tilt = lean[i] + drawn * 0.085;
+      const tilt = lean[i] + drawn * 0.02;
       const sin = Math.sin(tilt);
       const cos = Math.cos(tilt);
       const loose = 1 - drawn;
       const x = uneven(i) * 0.035 * loose;
-      const y = FLOOR * MM + up * cos + (uneven(i, 2) + 1) * 0.004;
+      const y = FLOOR * MM + up * cos + (uneven(i, 2) + 1) * 0.008;
       const z = foot[i] * MM + up * sin + drawn * 0.1;
-      const roll = uneven(i, 3) * 0.0045 * loose;
+      const roll = uneven(i, 3) * 0.007 * loose;
       frame.makeRotationX(tilt);
       place.makeRotationZ(roll);
       frame.multiply(place);
@@ -248,13 +259,13 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   function carry() {
     disc.node.visible = trip < 1 && (slide > 0.002 || trip > 0);
     if (!disc.node.visible) return;
-    const out = slide + (CLEAR - slide) * ease(Math.min(trip / 0.45, 1));
+    const out = slide * LOOK + (CLEAR - slide * LOOK) * ease(Math.min(trip / 0.45, 1));
     const { matrix } = disc.node;
-    place.makeTranslation(out * 1.52, SIDE / 2, 0);
+    place.makeTranslation(out, SIDE / 2, 0);
     matrix.copy(frames[itemOf[owner]]).multiply(place);
     place.makeRotationX(Math.PI / 2);
     matrix.multiply(place);
-    place.makeRotationY(-out * 0.9);
+    place.makeRotationY(-out * 0.6);
     matrix.multiply(place);
     const off = Math.min(Math.max((trip - 0.36) / 0.64, 0), 1);
     if (off > 0) {
@@ -267,6 +278,9 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     }
     disc.node.matrixWorldNeedsUpdate = true;
     disc.vinyl.setPlace(matrix);
+    disc.vinyl.setMouth(frames[itemOf[owner]], SIDE / 2 - out - off * 4);
+    disc.labelMesh.visible = out > SIDE / 2 - 0.52;
+    studio.y = 1.6 * (1 - ease(off));
   }
 
   function moveRecord(dt) {
@@ -277,7 +291,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       print(owner);
     }
     const goal = owner === chosen && rack.shown && rack.target === itemOf[chosen] ? 1 : 0;
-    const pull = goal ? 6.5 : 15;
+    const pull = goal ? 11 : 24;
     slideSpeed += ((goal - slide) * pull * pull - 2 * pull * slideSpeed) * dt;
     slide = Math.max(0, slide + slideSpeed * dt);
     const gone = onDeck === owner ? 1 : 0;
@@ -401,7 +415,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       if (!(along > 0) || along > nearest) return;
       const x = spot.x + heading.x * along;
       const y = spot.y + heading.y * along;
-      const onRecord = sleeve === owner && trip === 0 && Math.hypot(x - slide * 1.52, y - SIDE / 2) < 1.5;
+      const onRecord = sleeve === owner && trip === 0 && Math.hypot(x - slide * LOOK, y - SIDE / 2) < 1.5;
       // The slice of a packed sleeve that can be seen is thin: allow a little above it.
       if (!onRecord && (Math.abs(x) > SIDE / 2 || y < 0 || y > SIDE + 0.04)) return;
       nearest = along;

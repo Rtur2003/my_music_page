@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, MeshStandardMaterial, NearestFilter, RedFormat, Vector3 } from 'three';
+import { DataTexture, FloatType, MeshStandardMaterial, NearestFilter, RedFormat, Vector3, Vector4 } from 'three';
 
 // Record lacquer. Real grooves are V-shaped walls that all lean along the radius, so a
 // record smears every light into a bow tie that stays put while the disc turns. The shader
@@ -14,6 +14,8 @@ uniform sampler2D uBands;
 uniform vec3 uAxis;
 uniform sampler2D uEtch;
 uniform float uEtched;
+uniform vec4 uMouth;
+float mouth = 1.0;
 float groove = 0.0;
 float cutting = 0.5;
 float polish = 0.12;
@@ -26,22 +28,30 @@ vec3 grooveRadiance(vec3 viewDir, vec3 n, float rough) {
     float lean = (float(i) - 4.0) / 4.0 * 0.82;
     sum += getIBLRadiance(viewDir, normalize(n * cos(lean) + radial * sin(lean)), rough);
   }
-  return mix(getIBLRadiance(viewDir, n, polish), sum / 9.0 * (0.12 + cutting * 1.7), groove);
+  return mix(getIBLRadiance(viewDir, n, polish), sum / 9.0 * (0.12 + cutting * 1.7), groove) * mouth;
 }
 `;
 
 const SURFACE = /* glsl */ `
 {
   float r = length(vRecord.xz);
+  // Half in its sleeve, a record gets darker towards the opening. The part inside is not drawn:
+  // a sleeve that bends would let it show through.
+  float outside = dot(vFromSpindle, uMouth.xyz) - uMouth.w;
+  if (outside < -0.03) discard;
+  mouth = mix(0.08, 1.0, smoothstep(-0.03, 0.3, outside));
   radial = normalize(mat3(viewMatrix) * (vFromSpindle - uAxis * dot(vFromSpindle, uAxis)));
   float across = fwidth(r);
   float cut = smoothstep(0.618, 0.624, r) * (1.0 - smoothstep(1.462, 1.466, r));
   float side = clamp((1.462 - r) / 0.838, 0.0, 1.0);
-  // Quiet bands between tracks: evenly shared side, cut about a millimetre wide.
-  float track = side * uTracks;
-  float gap = 1.0 - smoothstep(0.004, 0.0075 + across, abs(track - floor(track + 0.5)) / uTracks * 0.838);
-  if (track < 0.5 || track > uTracks - 0.5) gap = 0.0;
-  groove = cut * (1.0 - gap * 0.92);
+  // Quiet bands between tracks of uneven length, about a millimetre wide. From afar they are
+  // thinner than a pixel, so they get fainter instead of wider.
+  float gap = 0.0;
+  for (float i = max(floor(side * uTracks), 1.0); i <= min(ceil(side * uTracks), uTracks - 1.0); i++) {
+    float at = (i + (hash1(i + uTracks * 7.0) - 0.5) * 0.62) / uTracks;
+    gap = max(gap, 1.0 - smoothstep(0.004, 0.0075 + across, abs(side - at) * 0.838));
+  }
+  groove = cut * (1.0 - gap * 0.92 * min(1.0, 0.007 / (0.004 + across)));
   // The run-out: a few turns of a single groove across the smooth lacquer beside the label.
   float turn = abs(fract((r - 0.528) / 0.0245) - 0.5) * 0.0245;
   float runout = step(0.53, r) * step(r, 0.618) * (1.0 - smoothstep(0.0, across * 1.1 + 0.0006, turn));
@@ -114,6 +124,7 @@ export function vinylMaterial(meshMatrix) {
     uCentre: { value: new Vector3() },
     uEtch: { value: null },
     uEtched: { value: 0 },
+    uMouth: { value: new Vector4(1, 0, 0, -100) },
   };
   const material = new MeshStandardMaterial({ name: 'vinyl', color: '#0a0a0c', roughness: 0.3 });
   material.onBeforeCompile = (shader) => {
@@ -134,12 +145,18 @@ export function vinylMaterial(meshMatrix) {
       uniforms.uCentre.value.setFromMatrixPosition(matrix);
       uniforms.uAxis.value.setFromMatrixColumn(matrix, 1).normalize();
     },
+    // `edge`: distance from the spindle to the opening of its sleeve, along the sleeve's x axis.
+    setMouth: (sleeve, edge) => {
+      const [x, y, z] = sleeve.elements;
+      uniforms.uMouth.value.set(x, y, z, edge);
+    },
     setEtch: (texture) => {
       uniforms.uEtch.value = texture;
       uniforms.uEtched.value = 1;
     },
     setLamp: (strength) => { uniforms.uLamp.value = strength; },
-    setTracks: (count) => { uniforms.uTracks.value = Math.min(Math.max(count || 1, 1), 24); },
+    // A record has two sides.
+    setTracks: (count) => { uniforms.uTracks.value = Math.min(Math.max(Math.ceil((count || 1) / 2), 1), 12); },
     setBands: (levels, strength) => {
       bands.image.data.set(levels);
       bands.needsUpdate = true;

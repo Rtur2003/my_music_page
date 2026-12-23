@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BACKWARD, createRack, FORWARD, INNER_DEPTH, LIFT, thickness } from '../src/three/crateMotion';
+import { BACKWARD, createRack, FORWARD, INNER_DEPTH, liftOf, thickness } from '../src/three/crateMotion';
 
 const rack = (count = 61) => createRack(Array.from({ length: count }, (_, i) => thickness(i % 14)));
 const run = (it, seconds, each) => {
@@ -37,7 +37,7 @@ describe('record crate', () => {
     expect(it.flipped).toBe(20);
     expect(it.lean[0]).toBeCloseTo(FORWARD, 1);
     expect(it.lean[40]).toBeCloseTo(-BACKWARD, 1);
-    expect(it.rise[20]).toBeCloseTo(LIFT, 0);
+    expect(it.rise[20]).toBeCloseTo(liftOf(20), 0);
     expect(it.shown).toBe(true);
   });
 

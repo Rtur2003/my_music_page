@@ -134,13 +134,15 @@ const COLOUR = /* glsl */ `
     diffuseColor.rgb = mix(art * 0.2, vec3(0.05), 0.7);
   } else {
     // Rubbed corners show the grey board under the print.
-    float rub = smoothstep(0.55, 1.0, cardNoise(vec2(along * 17.0, vLayer * 3.7)) * 0.8 + cardNoise(vec2(along * 70.0, vLayer)) * 0.3);
-    diffuseColor.rgb = mix(art, vec3(0.5, 0.48, 0.44), 0.1 + rub * 0.34);
-    float middle = 1.0 - smoothstep(0.02, 0.12, abs(vPart.y));
-    diffuseColor.rgb *= 1.0 - middle * 0.4;
+    // The print folds over in one quiet tone; the last row of the picture would look torn.
+    vec3 tone = textureLod(uCovers, vec3(mix(vec2(0.5), at, 0.6), vLayer), 6.0).rgb;
+    float rub = smoothstep(0.6, 1.0, cardNoise(vec2(along * 9.0, vLayer * 3.7)) * 0.8 + cardNoise(vec2(along * 31.0, vLayer)) * 0.3);
+    // Many edges side by side: thinner than two pixels each, they turn into one even grey.
+    float clear = 1.0 - smoothstep(0.3, 0.8, fwidth(vPart.y));
+    diffuseColor.rgb = mix(tone, vec3(0.5, 0.48, 0.44), 0.12 + rub * 0.22 * clear);
     // Valleys between neighbours stay dark.
     float side = vPart.y > 0.0 ? vAir.y : 0.02;
-    cardShade = mix(1.0, clamp(side / 0.09, 0.14, 1.0), smoothstep(0.12, 0.5, abs(vPart.y)));
+    cardShade = mix(1.0, clamp(side / 0.09, 0.14, 1.0), mix(0.45, smoothstep(0.12, 0.5, abs(vPart.y)), clear));
     if (vPart.x > 2.5) {
       // The open side: two boards, and a paper inner sleeve in the dark between them.
       float board = smoothstep(0.26, 0.32, abs(vPart.y));
