@@ -38,3 +38,9 @@ test('a finger between two white keys on the black one hits the black one', () =
   expect(keyAt(boxes, 3, 8)).toBe(2);
   expect(keyAt(boxes, 9, 8)).toBeNull();
 });
+
+test('a finger on the gap between two white keys still plays', () => {
+  const boxes = [{ x0: 0, x1: 2, z0: 0, z1: 10 }, { x0: 1.5, x1: 2.6, z0: 0, z1: 6 }, { x0: 2.1, x1: 4.1, z0: 0, z1: 10 }];
+  expect(keyAt(boxes, 2.05, 8)).not.toBeNull();
+  expect(keyAt(boxes, 4.5, 8)).toBeNull();
+});

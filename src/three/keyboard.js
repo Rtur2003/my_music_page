@@ -27,7 +27,9 @@ export function keyAt(boxes, x, z) {
   let white = null;
   for (let key = 0; key < boxes.length; key++) {
     const { x0, x1, z0, z1 } = boxes[key];
-    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    // The gap between two white keys still belongs to one of them.
+    const gap = isBlack(key) ? 0 : (x1 - x0) * 0.06;
+    if (x < x0 - gap || x > x1 + gap || z < z0 || z > z1) continue;
     if (isBlack(key)) return key;
     white = key;
   }

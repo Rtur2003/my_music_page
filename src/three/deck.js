@@ -9,7 +9,7 @@ import { catalogue, createStage, lightPool, loadModel, shade, smooth } from './s
 import { coverTexture, labelTexture, shadeTexture } from './artwork';
 import { vinylMaterial } from './vinyl';
 import {
-  cue, overRecord, OUTER, PLAY_SPEED, progressForYaw, radiusForYaw, REST_YAW, spin, yawForProgress, yawForRadius, yawTowards,
+  bearing, cue, distanceToArm, overRecord, OUTER, PLAY_SPEED, progressForYaw, radiusForYaw, REST_YAW, spin, yawForProgress, yawForRadius, yawTowards,
 } from './deckMotion';
 
 const DEG = Math.PI / 180;
@@ -242,12 +242,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     if (!spot) return null;
     const { x, y, low } = spot;
     const slack = touch ? 10 : 0;
-    const tip = [198.2 + 230 * Math.sin(position.yaw), 83.5 - 230 * Math.cos(position.yaw)];
-    // Distance to the outer half of the arm: the headshell and the tube beside it.
-    const from = [tip[0] * 0.55 + 198.2 * 0.45, tip[1] * 0.55 + 83.5 * 0.45];
-    const span = [tip[0] - from[0], tip[1] - from[1]];
-    const along = Math.min(Math.max(((x - from[0]) * span[0] + (y - from[1]) * span[1]) / (span[0] ** 2 + span[1] ** 2), 0), 1.08);
-    if (Math.hypot(x - from[0] - span[0] * along, y - from[1] - span[1] * along) < 15 + slack) return 'arm';
+    if (distanceToArm(x, y, position.yaw) < 15 + slack) return 'arm';
     if (Math.abs(low.x + 148.5) < 24 + slack && Math.abs(low.y + 150.5) < 21 + slack) return 'press';
     if (Math.abs(low.x - FADER.x) < 15 + slack && Math.abs(low.y - FADER.y) < 62) return 'fader';
     if (Math.hypot(x, y) < 166) return 'record';
@@ -270,7 +265,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     const kind = partAt(spot, touch);
     if (!kind) return;
     canvas.setPointerCapture(event.pointerId);
-    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader, pending: touch && kind !== 'press' };
+    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, slip: position.yaw - bearing(spot.x, spot.y), x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader, pending: touch && kind !== 'press' };
     if (held('fader')) setFader(spot.low.y);
     if (kind !== 'record') event.preventDefault();
     canvas.style.cursor = 'grabbing';
@@ -300,7 +295,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       hold.turned += ((at - hold.at + 540) % 360) - 180;
       hold.at = at;
     } else if (hold.kind === 'arm') {
-      hold.yaw = yawTowards(spot.x, spot.y);
+      hold.yaw = yawTowards(spot.x, spot.y, hold.slip);
     } else if (hold.kind === 'fader') {
       setFader(spot.low.y);
     }

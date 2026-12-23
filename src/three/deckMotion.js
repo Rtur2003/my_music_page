@@ -22,9 +22,26 @@ export const yawForProgress = (progress) => yawForRadius(OUTER + (INNER - OUTER)
 export const progressForYaw = (yaw) => clamp((OUTER - radiusForYaw(yaw)) / (OUTER - INNER), 0, 1);
 export const overRecord = (yaw) => radiusForYaw(yaw) < OUTER + 4;
 
-// Yaw that points the arm at a spot on the deck, kept within its travel.
-export const yawTowards = (x, y) =>
-  clamp(Math.atan2(x - PIVOT[0], PIVOT[1] - y), yawForRadius(INNER), REST_YAW);
+export const bearing = (x, y) => Math.atan2(x - PIVOT[0], PIVOT[1] - y);
+// Yaw that points the arm at a spot on the deck, kept within its travel. `slip` is how far
+// beside the stylus line the arm was taken hold of.
+export const yawTowards = (x, y, slip = 0) => clamp(bearing(x, y) + slip, yawForRadius(INNER), REST_YAW);
+
+// The outer half of the S-shaped tube down to the stylus: [sideways, along] from the pivot.
+const TUBE = [[10.6, 69], [25.8, 102], [32.6, 133], [27.5, 162], [0, 230], [0, 248]];
+export function distanceToArm(x, y, yaw) {
+  const [dx, dy] = [x - PIVOT[0], y - PIVOT[1]];
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  const [side, along] = [dx * cos + dy * sin, dx * sin - dy * cos];
+  let nearest = Infinity;
+  for (let i = 1; i < TUBE.length; i++) {
+    const [[s0, a0], [s1, a1]] = [TUBE[i - 1], TUBE[i]];
+    const [ds, da] = [s1 - s0, a1 - a0];
+    const share = clamp(((side - s0) * ds + (along - a0) * da) / (ds * ds + da * da), 0, 1);
+    nearest = Math.min(nearest, Math.hypot(side - s0 - ds * share, along - a0 - da * share));
+  }
+  return nearest;
+}
 
 // Motor: about a second to reach speed; a stopped platter coasts for about two.
 export const spin = (speed, playing, dt, pitch = 1) => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  cue, INNER, OUTER, overRecord, PLAY_SPEED, progressForYaw, radiusForYaw, REST_YAW, spin,
+  ARM_LENGTH, bearing, cue, distanceToArm, INNER, OUTER, overRecord, PIVOT, PLAY_SPEED, progressForYaw, radiusForYaw, REST_YAW, spin,
   yawForProgress, yawForRadius, yawTowards,
 } from '../src/three/deckMotion';
 
@@ -32,6 +32,19 @@ describe('tonearm geometry', () => {
   test('a dragged arm keeps to its travel', () => {
     expect(yawTowards(5000, 0)).toBe(REST_YAW);
     expect(yawTowards(-5000, 0)).toBeCloseTo(yawForRadius(INNER), 6);
+  });
+
+  test('the arm can be taken by the headshell and by the bend of the tube', () => {
+    const yaw = yawForProgress(0.3);
+    const at = (side, along) => [
+      PIVOT[0] + along * Math.sin(yaw) + side * Math.cos(yaw),
+      PIVOT[1] - along * Math.cos(yaw) + side * Math.sin(yaw),
+    ];
+    expect(distanceToArm(...at(0, ARM_LENGTH), yaw)).toBeCloseTo(0, 6);
+    expect(distanceToArm(...at(32.6, 133), yaw)).toBeCloseTo(0, 6);
+    expect(distanceToArm(...at(-32.6, 133), yaw)).toBeGreaterThan(40);
+    const bend = at(32.6, 133);
+    expect(yawTowards(...bend, yaw - bearing(...bend))).toBeCloseTo(yaw, 6);
   });
 });
 

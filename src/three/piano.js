@@ -147,6 +147,7 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
     envMapRotation: scene.environmentRotation,
   });
   reflect(materials.brass, 1);
+  reflect(materials.gilt, 1);
   reflect(materials.lacquer, 1);
   reflect(materials.plate, 0.85);
   materials.plate.color.set('#a0621a');
@@ -277,7 +278,8 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
     // At the keyboard the studio stands square to the player, so both sides shine alike.
     scene.environmentRotation.y = smooth(0.55, 1, t) * -0.64;
     materials.lacquer.envMapIntensity = 1 - smooth(0.55, 1, t) * 0.55;
-    materials.brass.envMapIntensity = wide ? 1 : 1 + seated * 2.5;
+    // Seen steeply from above, the name on the fallboard faces away from the lights.
+    materials.gilt.envMapIntensity = wide ? 1 : 1 + seated * 5;
     // Seen from the keyboard the lid's underside is out of view: skip its second render.
     if (mirrored) mirrored.visible = t < 0.93;
     return playing || moved || held.size > 0 || Math.abs(scroll - shown) > 0.0004 || Math.abs(octave - slid) > 0.002;
