@@ -88,7 +88,9 @@ function record() {
   const node = new Group();
   const vinyl = vinylMaterial(new Matrix4());
   const outline = [[0.036, 0.011], [0.5, 0.011], [0.51, 0.0085], [0.6, 0.0085], [1.468, 0.0085], [1.488, 0.0125], [1.5, 0.011], [1.506, 0]];
-  const profile = [...outline, ...outline.slice(0, -1).reverse().map(([r, y]) => [r, -y])].map(([r, y]) => new Vector2(r, y));
+  // No vinyl under the label: from across the room both would be at the same depth and mix.
+  const top = [[0.496, 0.011], ...outline.slice(1)];
+  const profile = [...top, ...outline.slice(0, -1).reverse().map(([r, y]) => [r, -y])].map(([r, y]) => new Vector2(r, y));
   const disc = new Mesh(new LatheGeometry(profile.reverse(), 160), vinyl.material);
   const label = new Mesh(new CircleGeometry(0.5, 72, 0, Math.PI * 2), new MeshPhysicalMaterial({ name: 'label', color: '#e9e8e4', roughness: 0.9, specularIntensity: 0.15 }));
   label.rotation.x = -Math.PI / 2;
@@ -274,7 +276,9 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     label.visible = mouth < 0.52;
     studio.y = UPRIGHT * (1 - flat);
     // Half way over it would face the light above: less of it, or the lacquer turns grey.
-    vinyl.material.envMapIntensity = 1.35 - 0.35 * flat - 0.95 * Math.sin(flat * Math.PI);
+    const loose = Math.sin(flat * Math.PI);
+    vinyl.material.envMapIntensity = 1.35 - 0.35 * flat - 0.95 * loose;
+    vinyl.setLoose(Math.min(loose * 3, 1));
   }
   function carry() {
     disc.node.visible = lent.node.visible = false;

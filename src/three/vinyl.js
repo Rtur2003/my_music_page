@@ -15,6 +15,7 @@ uniform vec3 uAxis;
 uniform sampler2D uEtch;
 uniform float uEtched;
 uniform vec4 uMouth;
+uniform float uLoose;
 float mouth = 1.0;
 float groove = 0.0;
 float cutting = 0.5;
@@ -81,6 +82,18 @@ const SURFACE = /* glsl */ `
 }
 `;
 
+// In the air a record turns through the angle where a lamp is mirrored. Taken as a flat plate it
+// would light up all over at once; its grooves only answer in a bow tie.
+const GLINT = /* glsl */ `
+#if NUM_DIR_LIGHTS > 0
+if (uLoose > 0.001) {
+  vec3 along = cross(normalize(mat3(viewMatrix) * uAxis), radial);
+  float off = dot(normalize(geometryViewDir + directionalLights[0].direction), along) / 0.09;
+  reflectedLight.directSpecular *= mix(1.0, mix(0.15, exp(-off * off), groove), uLoose);
+}
+#endif
+`;
+
 const GLOW = /* glsl */ `
 if (uLamp > 0.001) {
   // The stylus lamp rakes across the grooves from the front edge.
@@ -125,6 +138,7 @@ export function vinylMaterial(meshMatrix) {
     uEtch: { value: null },
     uEtched: { value: 0 },
     uMouth: { value: new Vector4(1, 0, 0, -100) },
+    uLoose: { value: 0 },
   };
   const material = new MeshStandardMaterial({ name: 'vinyl', color: '#0a0a0c', roughness: 0.3 });
   material.onBeforeCompile = (shader) => {
@@ -136,6 +150,7 @@ export function vinylMaterial(meshMatrix) {
       .replace('#include <envmap_physical_pars_fragment>', `#include <envmap_physical_pars_fragment>\n${DEFINES}${PARS}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SURFACE}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>\n${GLINT}`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance = grooveRadiance(geometryViewDir, geometryNormal, material.roughness);');
   };
   return {
@@ -150,6 +165,8 @@ export function vinylMaterial(meshMatrix) {
       const [x, y, z] = sleeve.elements;
       uniforms.uMouth.value.set(x, y, z, edge);
     },
+    // 0 lying flat or upright in its sleeve, 1 half way between the two.
+    setLoose: (amount) => { uniforms.uLoose.value = amount; },
     setEtch: (texture) => {
       uniforms.uEtch.value = texture;
       uniforms.uEtched.value = 1;
