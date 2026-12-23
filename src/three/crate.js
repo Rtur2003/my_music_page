@@ -16,7 +16,7 @@ const DIVIDER = 1.4; // mm
 const DRAG = 26; // pixels of pull per sleeve
 const PEEK = 9; // mm that a packed sleeve comes up under the pointer
 const CLEAR = 2.08; // `slide` at which the record has left its sleeve
-const TRIP = 1.15; // seconds from the sleeve to the turntable
+const TRIP = [1.15, 0.8]; // seconds from the sleeve to the turntable: the first time, and after that
 
 // Camera: [eye, target, field of view], from first sight to browsing. One unit is 100 mm.
 const SHOTS = {
@@ -91,8 +91,8 @@ function record() {
   return { node, vinyl, label: label.material };
 }
 
-// `releases`: newest first, each with { id, title, year, type, tracks }. `card`: the two lines
-// in the brass frame. `cover(release, large)`: picture address. `describe(release)`: label text.
+// `releases`: newest first, each with { id, title, year, type, tracks }. `card`: what the
+// brass frame says. `cover(release, large)`: picture address. `describe(release)`: label text.
 export async function createCrate(canvas, { releases, card, cover, describe, onPick, onPlay, onLost }) {
   const [model] = await Promise.all([
     loadModel(modelUrl),
@@ -130,6 +130,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     radius: 7.4, color: '#151518', at: [0, 0, 0], softness: 12,
     draw: (ctx) => ctx.fillRect(-1.78, -1.8, 3.56, 3.6),
   });
+  floor.material.opacity = 0.68; // the crate, not the floor, is what the light is for
   scene.add(model, floor);
 
   const note = new Mesh(new PlaneGeometry(0.99, 0.37), new MeshStandardMaterial({
@@ -139,11 +140,9 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#17171a';
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.font = '750 118px Archivo, sans-serif';
-      ctx.fillText(card[0], w / 2, 176);
-      ctx.font = '650 74px Archivo, sans-serif';
-      ctx.fillText(card[1], w / 2, 284);
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 156px Archivo, sans-serif';
+      ctx.fillText(card, w / 2, h / 2 + 12);
     }),
   }));
   note.position.set(0, 0.92, 1.776);
@@ -192,6 +191,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   let slide = 1;
   let slideSpeed = 0;
   let trip = 0;
+  let trips = 0;
 
   const frame = new Matrix4();
   const spot = new Vector3();
@@ -281,9 +281,10 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     slideSpeed += ((goal - slide) * pull * pull - 2 * pull * slideSpeed) * dt;
     slide = Math.max(0, slide + slideSpeed * dt);
     const gone = onDeck === owner ? 1 : 0;
-    const step = still ? 1 : dt / TRIP;
+    const step = still ? 1 : dt / TRIP[Math.min(trips, 1)];
     const travels = trip !== gone;
     trip = gone ? Math.min(1, trip + step) : Math.max(0, trip - step);
+    if (travels && trip === gone) trips++;
     return travels || owner !== chosen || Math.abs(goal - slide) > 0.002 || Math.abs(slideSpeed) > 0.01;
   }
 

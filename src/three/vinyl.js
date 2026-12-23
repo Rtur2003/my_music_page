@@ -16,6 +16,7 @@ uniform sampler2D uEtch;
 uniform float uEtched;
 float groove = 0.0;
 float cutting = 0.5;
+float polish = 0.12;
 vec3 radial = vec3(0.0);
 float hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 float wander(float x) { float i = floor(x); float f = fract(x); return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
@@ -25,7 +26,7 @@ vec3 grooveRadiance(vec3 viewDir, vec3 n, float rough) {
     float lean = (float(i) - 4.0) / 4.0 * 0.82;
     sum += getIBLRadiance(viewDir, normalize(n * cos(lean) + radial * sin(lean)), rough);
   }
-  return mix(getIBLRadiance(viewDir, n, 0.12), sum / 9.0 * (0.12 + cutting * 1.7), groove);
+  return mix(getIBLRadiance(viewDir, n, polish), sum / 9.0 * (0.12 + cutting * 1.7), groove);
 }
 `;
 
@@ -52,6 +53,10 @@ const SURFACE = /* glsl */ `
     + mix(0.5, wander(r * 900.0), 1.0 - smoothstep(0.35, 1.0, across * 900.0)) * 0.2;
   roughnessFactor = mix(0.16, 0.27 + cutting * 0.16, groove);
   diffuseColor.rgb *= mix(1.0, 0.75 + cutting * 0.6, groove);
+  // The trimmed edge is matt. Polished, its hairline of light would break up into dots.
+  float edge = smoothstep(1.484, 1.5, r);
+  roughnessFactor = mix(roughnessFactor, 0.62, edge);
+  polish = mix(polish, 0.55, edge);
   // Scratched by hand into the smooth ring beside the label, readable from the front.
   vec2 spot = vec2(atan(vRecord.x, vRecord.z) / ETCH_ARC + 0.5, (ETCH_OUTER - r) / (ETCH_OUTER - ETCH_INNER));
   if (uEtched > 0.0 && abs(spot.x - 0.5) < 0.5 && abs(spot.y - 0.5) < 0.5) {

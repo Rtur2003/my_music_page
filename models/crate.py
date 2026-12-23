@@ -23,8 +23,10 @@ k.reset()
 
 M = {
     'stain': k.material('stain', '#1b1a1b', rough=0.55),
-    'plyX': k.material('plyX', '#c6a274', rough=0.62),  # cut edges of boards that face sideways
-    'plyY': k.material('plyY', '#c6a274', rough=0.62),  # cut edges of boards that face the viewer
+    # Stain got into the cut edges too. The two tones must differ: the build merges equal materials,
+    # and the page draws the veneers of each along its own axis.
+    'plyX': k.material('plyX', '#6d563f', rough=0.62),  # cut edges of boards that face sideways
+    'plyY': k.material('plyY', '#6d5640', rough=0.62),  # cut edges of boards that face the viewer
     'brass': k.material('brass', '#c79a4a', metal=1.0, rough=0.3),
     'slot': k.material('slot', '#171310', rough=0.8),
     'rubber': k.material('rubber', '#141415', rough=0.85),

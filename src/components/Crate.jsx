@@ -107,7 +107,7 @@ export default function Crate({ en }) {
                 key={`${attempt} ${releases.length} ${releases[0].id}`}
                 rootRef={rootRef}
                 releases={releases}
-                card={['Hasan Arthur', `${releases.length} ${en ? 'records' : 'kayıt'}${years ? ` · ${years[0]}–${years[1]}` : ''}`]}
+                card={years ? `${years[0]}–${years[1]}` : `${releases.length} ${en ? 'records' : 'kayıt'}`}
                 describe={(r) => ({ title: r.title, year: r.year, kind: kinds[r.type], tracks: tracksOf(r) })}
                 chosen={chosen}
                 onDeck={onDeck}
