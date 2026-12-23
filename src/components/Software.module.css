@@ -67,7 +67,7 @@ a.track:hover, a.track:focus-visible { border-color: var(--color-border-strong);
   .copy { position: static; padding: 24px 0 20px; }
   .copy p { max-width: none; margin-bottom: 8px; }
   .links { display: flex; flex-wrap: wrap; gap: 0 28px; }
-  .track { grid-template-columns: minmax(0, 1fr) auto; }
+  .track { grid-template-columns: minmax(0, 1fr) auto 18px; gap: 6px 12px; }
   .hook { grid-column: 1 / -1; }
-  .arrow { display: none; }
+  .arrow { margin-top: 3px; }
 }

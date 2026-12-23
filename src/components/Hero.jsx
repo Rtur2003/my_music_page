@@ -63,7 +63,7 @@ export default function Hero() {
           .fromTo(`.${styles.cue}`, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.22 }, 0.62)
           .to({}, { duration: 0.16 });
         // The camera leaves for the crate: the caption of the needle stays behind.
-        gsap.fromTo(`.${styles.cueBody}`, { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'bottom 98%', end: 'bottom 72%', scrub: true } });
+        gsap.fromTo(`.${styles.cueBody}`, { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'bottom 98%', end: 'bottom 82%', scrub: true } });
       });
       return () => media.revert();
     },

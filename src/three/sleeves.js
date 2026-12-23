@@ -130,6 +130,11 @@ const COLOUR = /* glsl */ `
     vec2 edge = min(vCover, 1.0 - vCover) * 315.0;
     float fold = 1.0 - smoothstep(0.0, 1.1, min(edge.x, edge.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), fold * 0.1 * cardNoise(vCover * 60.0 + vLayer));
+    // Years in a full crate: the edge of the record rubs through as a pale ring, here more, there less.
+    vec2 off = (vCover - 0.5) * 3.15;
+    float ring = exp(-pow((length(off) - 1.45) / 0.028, 2.0)) + 0.35 * exp(-pow((length(off) - 1.4) / 0.07, 2.0));
+    float worn = smoothstep(0.25, 0.85, cardNoise(off * 1.7 + vLayer * 5.3)) * (0.55 + 0.45 * cardNoise(off * 26.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), ring * worn * 0.075);
   } else if (vPart.x < 1.5) {
     diffuseColor.rgb = mix(art * 0.2, vec3(0.05), 0.7);
   } else {

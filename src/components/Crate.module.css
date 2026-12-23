@@ -84,7 +84,7 @@
 @media (max-width: 800px) {
   .frame { padding-top: 82px; }
   .flat { right: auto; left: var(--gutter); top: 128px; width: min(62vw, 34svh); translate: none; }
-  .now { right: var(--gutter); width: auto; bottom: calc(166px + env(safe-area-inset-bottom)); }
+  .now { right: var(--gutter); width: auto; bottom: calc(184px + env(safe-area-inset-bottom)); }
   .title, .title[data-long] { margin: 8px 0 10px; -webkit-line-clamp: 2; line-clamp: 2; }
   .title { --size: clamp(34px, 10vw, 56px); }
   .title[data-long] { --size: clamp(24px, 6.6vw, 36px); }

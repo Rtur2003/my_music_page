@@ -40,7 +40,7 @@ const SURFACE = /* glsl */ `
   // a sleeve that bends would let it show through.
   float outside = dot(vFromSpindle, uMouth.xyz) - uMouth.w;
   if (outside < -0.03) discard;
-  mouth = mix(0.08, 1.0, smoothstep(-0.03, 0.3, outside));
+  mouth = mix(0.05, 1.0, smoothstep(-0.03, 0.36, outside));
   radial = normalize(mat3(viewMatrix) * (vFromSpindle - uAxis * dot(vFromSpindle, uAxis)));
   float across = fwidth(r);
   float cut = smoothstep(0.618, 0.624, r) * (1.0 - smoothstep(1.462, 1.466, r));
@@ -85,6 +85,8 @@ const SURFACE = /* glsl */ `
 // In the air a record turns through the angle where a lamp is mirrored. Taken as a flat plate it
 // would light up all over at once; its grooves only answer in a bow tie.
 const GLINT = /* glsl */ `
+reflectedLight.directDiffuse *= mouth;
+reflectedLight.directSpecular *= mouth;
 #if NUM_DIR_LIGHTS > 0
 if (uLoose > 0.001) {
   vec3 along = cross(normalize(mat3(viewMatrix) * uAxis), radial);
@@ -160,9 +162,10 @@ export function vinylMaterial(meshMatrix) {
       uniforms.uCentre.value.setFromMatrixPosition(matrix);
       uniforms.uAxis.value.setFromMatrixColumn(matrix, 1).normalize();
     },
-    // `edge`: distance from the spindle to the opening of its sleeve, along the sleeve's x axis.
-    setMouth: (sleeve, edge) => {
-      const [x, y, z] = sleeve.elements;
+    // `edge`: distance from the spindle to the opening of its sleeve, along the sleeve's x axis,
+    // or its y axis for a record that goes in from above.
+    setMouth: (sleeve, edge, upwards = false) => {
+      const [x, y, z] = sleeve.elements.slice(upwards ? 4 : 0);
       uniforms.uMouth.value.set(x, y, z, edge);
     },
     // 0 lying flat or upright in its sleeve, 1 half way between the two.

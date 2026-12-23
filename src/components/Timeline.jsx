@@ -52,7 +52,10 @@ export default function Timeline({ releases, chosen, current, playing, onSeek, o
       h: ((d.release.tracks ?? 1) - 1) / (maxTracks - 1),
     }));
     const years = [];
-    for (let y = firstYear; y <= lastYear; y++) years.push({ y, x: ((Date.UTC(y, 0, 1) - start) / (end - start)) * 100 });
+    for (let y = firstYear; y <= lastYear; y++) {
+      const first = marks.findIndex((m) => new Date(m.t).getUTCFullYear() === y);
+      years.push({ y, first, x: ((Date.UTC(y, 0, 1) - start) / (end - start)) * 100 });
+    }
     return { marks, years };
   }, [releases, width]);
 
@@ -118,9 +121,7 @@ export default function Timeline({ releases, chosen, current, playing, onSeek, o
         onPointerLeave={() => setHovered(null)}
         onKeyDown={onKeyDown}
       >
-        {years.map(({ y, x }) => (
-          <span key={y} className={styles.year} style={{ left: `${x}%` }} aria-hidden="true">{y}</span>
-        ))}
+        {years.map(({ y, x }) => <span key={y} className={styles.line} style={{ left: `${x}%` }} aria-hidden="true" />)}
         {marks.map((m, i) => (
           <span
             key={m.release.id}
@@ -138,6 +139,11 @@ export default function Timeline({ releases, chosen, current, playing, onSeek, o
             <span>{dateLabel(tip.release)} · {tracksLabel(tip.release.tracks ?? 1)}</span>
           </span>
         )}
+      </div>
+      <div className={styles.years} role="group" aria-label={en ? 'Go to a year' : 'Yıla git'}>
+        {years.map(({ y, x, first }) => (
+          <button key={y} type="button" style={{ left: `${x}%`, width: `${100 / years.length}%` }} onClick={() => seek(first)} disabled={first < 0}>{y}</button>
+        ))}
       </div>
       <p className={styles.key}>
         {en ? 'Height: number of tracks' : 'Çizgi boyu: parça sayısı'}

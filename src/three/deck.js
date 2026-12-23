@@ -193,7 +193,7 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
 
     // Upright screens have no room beside the title for the sleeve; in the closing view
     // it would only show as a corner in the dark.
-    const gone = smooth(0.04, 0.4, distant);
+    const gone = smooth(0, 0.09, distant);
     sleeve.visible = !atEnd && gone < 1 && camera.aspect > 0.95;
     scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
     // Up close the title stands in the caption: the sleeve sinks until its own is out of view.

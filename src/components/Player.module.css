@@ -1,7 +1,7 @@
 /* ---- The record that follows the page ---- */
 .deck {
   position: fixed;
-  right: max(20px, env(safe-area-inset-right));
+  right: max(14px, env(safe-area-inset-right));
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 80;
   display: flex;
@@ -36,7 +36,7 @@
 .deck[data-active] .turn { width: 58px; height: 58px; }
 
 /* Small screens have no margin for it: there it would lie on the text. */
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   .deck:not([data-active]) { display: none; }
 }
 
@@ -49,8 +49,8 @@
 
 .turn {
   display: block;
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
 }
 
 .vinyl {
@@ -248,6 +248,7 @@
   .caption { display: none; }
   .turn { width: 48px; height: 48px; }
   .deck[data-active] { gap: 12px; padding-inline: 14px 8px; }
+  .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; font-size: 13px; line-height: 1.2; }
   .deck[data-active] .turn { width: 48px; height: 48px; }
   .meter { display: none; }
   .card { right: 12px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; }

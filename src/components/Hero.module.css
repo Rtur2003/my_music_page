@@ -16,6 +16,8 @@
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .hero:not([data-scene='none']) { height: calc(max(640px, 100svh) + 130svh); }
 }
+/* The shade under the caption runs on into the next section instead of ending in a line. */
+.hero[data-scene='deep'] .frame { overflow-y: visible; }
 .hero[data-scene='deep'] .recordStage { opacity: 0; pointer-events: none; animation: none; transition: opacity .7s ease; }
 /* The close-up's caption: the record under the needle, and what you can do with it. */
 .cue { position: absolute; z-index: 3; left: var(--gutter); bottom: clamp(100px, 13vh, 130px); max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }

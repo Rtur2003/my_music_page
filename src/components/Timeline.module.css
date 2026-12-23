@@ -18,23 +18,27 @@
   -webkit-tap-highlight-color: transparent;
 }
 /* A taller area to aim at than what is drawn. */
-.plot::before { content: ''; position: absolute; inset: -14px 0 -26px; }
+.plot::before { content: ''; position: absolute; inset: -14px 0 0; }
 .plot:focus-visible { outline-offset: 8px; }
 
-.year {
+.line { position: absolute; top: 0; bottom: -24px; border-left: 1px solid var(--color-border); pointer-events: none; }
+
+/* Under each stretch its year, a button that goes to the first record of that year. */
+.years { position: relative; height: 44px; margin-bottom: -44px; }
+.years button {
   position: absolute;
   top: 0;
-  bottom: -24px;
-  padding-left: 7px;
-  border-left: 1px solid var(--color-border);
+  height: 100%;
+  padding: 5px 0 0 8px;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   font-size: 12px;
   line-height: 18px;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  transition: color 0.2s ease;
 }
+.years button:hover { color: var(--color-text); }
 
 .mark {
   position: absolute;
@@ -49,7 +53,7 @@
 .mark[data-hovered] { background: #c4c4c2; }
 /* A needle marks the chosen one, as on a radio dial. */
 .mark[data-chosen] { z-index: 1; background: var(--color-text); }
-.mark[data-chosen]::before { content: ''; position: absolute; left: 1px; bottom: -7px; width: 1px; height: 72px; background: var(--color-text); }
+.mark[data-chosen]::before { content: ''; position: absolute; left: 1px; bottom: 0; width: 1px; height: 65px; background: var(--color-text); }
 .mark[data-playing], .mark[data-playing]::before { background: var(--color-signal); }
 
 /* Anchored at its mark and shifted by the same fraction of its own width, so it
@@ -80,19 +84,22 @@
   color: var(--color-text);
 }
 
-.key { margin-top: 5px; font-size: 12px; line-height: 18px; text-align: right; color: var(--color-text-muted); pointer-events: none; }
+.key { position: relative; margin-top: 5px; font-size: 12px; line-height: 18px; text-align: right; color: var(--color-text-muted); pointer-events: none; }
 
 @media (max-width: 800px) {
-  .timeline { bottom: calc(74px + env(safe-area-inset-bottom)); }
-  .plot { height: 44px; margin-bottom: 26px; }
+  .timeline { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .plot { height: 44px; }
+  .years { margin-bottom: -18px; }
   .mark { width: 2px; margin-left: -1px; }
-  .mark[data-chosen]::before { left: 0.5px; height: 56px; }
+  .mark[data-chosen]::before { left: 0; width: 2px; height: 49px; }
   .key { display: none; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
   .timeline { bottom: 74px; }
-  .plot { height: 36px; margin-bottom: 24px; }
+  .plot { height: 36px; }
+  .years { margin-bottom: -20px; }
+  .mark[data-chosen]::before { height: 41px; }
   .key { display: none; }
 }
 
