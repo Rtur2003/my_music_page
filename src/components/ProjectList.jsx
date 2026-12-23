@@ -5,7 +5,6 @@ import { artistProfile, coverArt, coverThumb } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
 import { usePlayer } from '../player/PlayerContext';
 import { useTranslation } from '../i18n/LanguageContext';
-import Crate from './Crate';
 import styles from './ProjectList.module.css';
 
 // The index shows this many records until "show all"; the rest stay in the HTML for crawlers.
@@ -40,11 +39,10 @@ export default function ProjectList() {
   }, [filter, releases, expanded]);
 
   return (
-    <section id="project-list" className={styles.section}>
-      <Crate en={en} />
-      <div id="discography" className={`${styles.catalog} defer-render`}>
+    <section id="discography" className={styles.section}>
+      <div className={`${styles.catalog} defer-render`}>
         <div className="section-head">
-          <h3>{en ? 'Index of the crate' : 'Kasanın listesi'}</h3>
+          <h2>{en ? 'Index of the crate' : 'Kasanın listesi'}</h2>
           <div className={styles.filters} role="group" aria-label={en ? 'Filter recordings' : 'Kayıtları filtrele'}>
             {[
               ['all', en ? 'All' : 'Tümü'],

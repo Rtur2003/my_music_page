@@ -1,0 +1,22 @@
+.room { position: relative; }
+.backdrop { position: absolute; inset: 0; pointer-events: none; }
+/* One screen that stays put behind the sections of the room. */
+.stage {
+  position: sticky;
+  top: min(0px, calc(100svh - 640px));
+  height: max(640px, 100svh);
+  opacity: 0;
+  /* The lit table ends in the dark before the next section comes up. */
+  mask-image: linear-gradient(#000 calc(100% - 150px), transparent);
+  transition: opacity 1.1s ease;
+}
+.stage[data-scene='deep'] { opacity: 1; pointer-events: auto; }
+.canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+/* Text lies over the table: only links, buttons and sliders may catch the pointer. */
+.room > section { z-index: 1; pointer-events: none; }
+.room > section :is(a, button, [role='slider']) { pointer-events: auto; }
+
+/* A phone on its side: one low screen for everything. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .stage { top: 0; height: max(340px, 100svh); }
+}

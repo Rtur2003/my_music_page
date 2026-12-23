@@ -183,7 +183,7 @@ html[data-dock] { --dock: 72px; }
     .section-head::after {
       animation: drawRule linear both;
       animation-timeline: view();
-      animation-range: entry 10% cover 30%;
+      animation-range: entry 0% cover 20%;
     }
   }
 }

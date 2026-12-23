@@ -2,7 +2,7 @@
   padding: 96px var(--gutter) 110px;
   scroll-margin-top: 40px;
 }
-.catalog h3 { font-size: inherit; font-weight: 600; }
+.catalog h2, .catalog h3 { font-size: inherit; font-weight: 600; }
 
 /* Index tabs, not pills: the active one is underlined. */
 .filters { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: -14px; }

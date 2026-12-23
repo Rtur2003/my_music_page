@@ -68,10 +68,13 @@ const SURFACES = {
     vec2 run = vec2(mix(vGrain.x, vGrain.z, across), mix(vGrain.y, vGrain.x, step(0.5, abs(vFacing.y))));
     float seed = across * 7.0 + step(0.0, vGrain.x + vGrain.z) * 3.0;
     float figure = cloud(vec2(run.x * 0.9 + seed, run.y * 5.0 + cloud(run * vec2(1.3, 2.2) + seed) * 2.6));
-    float fibre = cloud(vec2(run.x * 7.0, run.y * 90.0)) * 0.6 + cloud(vec2(run.x * 15.0, run.y * 210.0)) * 0.4;
+    float fibre = 0.5;
     float near = 1.0 - smoothstep(0.35, 1.1, fwidth(run.y) * 120.0);
-    fibre = mix(0.5, fibre, near);
-    diffuseColor.rgb *= mix(vec3(0.45), vec3(2.1, 1.75, 1.5), figure * 0.6 + fibre * 0.4);
+    if (near > 0.0) fibre = mix(0.5, cloud(vec2(run.x * 7.0, run.y * 90.0)) * 0.6 + cloud(vec2(run.x * 15.0, run.y * 210.0)) * 0.4, near);
+    // Coarser pores keep the grain alive from where the fibres can no longer be seen.
+    float pores = cloud(vec2(run.x * 1.7 + seed, run.y * 26.0 + figure * 3.0));
+    pores = mix(pores, cloud(vec2(run.x * 3.1, run.y * 55.0 + figure * 5.0)), 0.45);
+    diffuseColor.rgb *= mix(vec3(0.45), vec3(2.1, 1.75, 1.5), figure * 0.4 + pores * 0.32 + fibre * 0.28);
     roughnessFactor += (fibre - 0.5) * 0.36 - figure * 0.12;
     diffuseColor.rgb *= joint(vGrain, 0.0);
     diffuseColor.rgb *= shelter(vGrain);`,
@@ -91,11 +94,13 @@ const NORMALS = {
     normal = normalize(normal + mat3(viewMatrix) * vec3(vGrain.x * 0.42, (vGrain.y - 0.92) * 0.8, 0.0));`,
 };
 
-export function grain(material, surface) {
+// `origin`: where the object stands in the scene.
+export function grain(material, surface, origin = [0, 0, 0]) {
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrainAt = { value: origin };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGrain;\nvarying vec3 vFacing;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = (modelMatrix * vec4(position, 1.0)).xyz;\nvFacing = mat3(modelMatrix) * normal;');
+      .replace('#include <common>', '#include <common>\nuniform vec3 uGrainAt;\nvarying vec3 vGrain;\nvarying vec3 vFacing;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = (modelMatrix * vec4(position, 1.0)).xyz - uGrainAt;\nvFacing = mat3(modelMatrix) * normal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${NOISE}${SHELTER}${JOINT}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{${SURFACES[surface]}\n}`)

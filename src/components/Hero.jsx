@@ -1,13 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ArrowDown, ArrowUpRight, Disc3, Pause, Play } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
-import { artistProfile, coverArt, fitTitle, shortTitle, yearRange } from '../data/music-catalog';
+import { artistProfile, coverArt, fitTitle, labelOf, shortTitle, yearRange } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
 import { usePlayer } from '../player/PlayerContext';
-import { useScene } from '../three/useScene';
-import DeckStage from './DeckStage';
+import { useRoom } from './RoomContext';
 import Turntable from './Turntable';
 import styles from './Hero.module.css';
 
@@ -22,37 +21,24 @@ const SLEEVE_SIZES = '(max-width: 800px) 50vw, 29vw';
 export default function Hero() {
   const rootRef = useRef(null);
   const progress = useRef(0);
-  const deckRef = useRef(null);
-  const { scene, attempt, ready, fail, lose } = useScene();
-  const [picked, setPicked] = useState(0);
+  const { room, deck: scene, onDeck } = useRoom();
   const { lang } = useTranslation();
   const english = lang === 'en';
   // The sleeve and the main call to action always point at the newest release.
   const { releases } = useReleases();
   const latest = releases[0];
   const first = yearRange(releases)?.[0];
-  const { release, playing, play, toggle } = usePlayer();
-  // The turntable holds whatever is playing; at rest, the record picked from the crate.
-  const onDeck = release ?? releases[picked] ?? latest;
+  const { release, playing, play, put } = usePlayer();
   const latestPlaying = playing && release?.id === latest.id;
   const kindOf = { album: english ? 'album' : 'albüm', ep: 'EP', single: 'single' };
   const cueName = shortTitle(onDeck);
   const latestKind = kindOf[latest.type] ?? (english ? 'recording' : 'kayıt');
-  const tracks = onDeck.tracks && (english ? `${onDeck.tracks} ${onDeck.tracks === 1 ? 'track' : 'tracks'}` : `${onDeck.tracks} parça`);
-  const kind = { album: english ? 'Album' : 'Albüm', ep: 'EP', single: 'Single' }[onDeck.type];
+  const { kind, tracks } = labelOf(onDeck, english);
 
-  const record = useMemo(
-    () => ({ title: onDeck.title, year: onDeck.year, kind, tracks, trackCount: onDeck.tracks, cover: coverArt(onDeck, true) }),
-    [onDeck, kind, tracks],
-  );
-
-  const drop = (at) => play(onDeck, at);
-  const park = () => { if (playing) toggle(); };
   const nextRecord = () => {
-    const from = releases.findIndex((candidate) => candidate.id === onDeck.id);
-    const next = (from + 1) % releases.length;
-    setPicked(next);
-    if (release) play(releases[next]);
+    const next = releases[(releases.findIndex(({ id }) => id === onDeck.id) + 1) % releases.length];
+    if (release) play(next);
+    else put(next);
   };
 
   useGSAP(
@@ -66,7 +52,7 @@ export default function Hero() {
           scrub: true,
           onUpdate: ({ progress: at }) => {
             progress.current = at;
-            deckRef.current?.scrollTo(at);
+            room.current?.scrollTo(at);
           },
         };
         gsap.timeline({ scrollTrigger, defaults: { ease: 'none' } })
@@ -76,11 +62,16 @@ export default function Hero() {
           .fromTo(`.${styles.record}`, { rotation: 0 }, { rotation: 95, duration: 1 }, 0)
           .fromTo(`.${styles.cue}`, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.22 }, 0.62)
           .to({}, { duration: 0.16 });
+        // The camera leaves for the crate: the caption of the needle stays behind.
+        gsap.fromTo(`.${styles.cueBody}`, { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'bottom 98%', end: 'bottom 72%', scrub: true } });
       });
       return () => media.revert();
     },
     { scope: rootRef },
   );
+  useEffect(() => {
+    if (scene === 'deep') room.current?.scrollTo(progress.current);
+  }, [scene, room]);
 
   return (
     <section id="hero" ref={rootRef} className={styles.hero} data-scene={scene}>
@@ -128,24 +119,7 @@ export default function Hero() {
           </Turntable>
         </div>
       </div>
-      {/* Pointer-only like the record above: each gesture has a button that does the same. */}
-      <div className={styles.sceneFrame} aria-hidden="true">
-        {scene !== 'none' && (
-          <DeckStage
-            key={attempt}
-            record={record}
-            progress={progress}
-            beatTarget={rootRef}
-            onTap={() => play(onDeck)}
-            onDrop={drop}
-            onPark={park}
-            onReady={(deck) => { deckRef.current = deck; ready(); }}
-            onFail={() => { deckRef.current = null; fail(); }}
-            onLost={() => { deckRef.current = null; lose(); }}
-          />
-        )}
-      </div>
-      <div className={styles.cue}>
+      <div className={styles.cue}><div className={styles.cueBody}>
         <span className={styles.cueState}>
           {playing && <i className="live-dot" aria-hidden="true" />}
           {playing ? (english ? 'Playing' : 'Çalıyor') : (english ? 'On the deck' : 'Plakta')}
@@ -162,7 +136,7 @@ export default function Hero() {
             {english ? 'Next record' : 'Sıradaki plak'}
           </button>
         </div>
-      </div>
+      </div></div>
       <div className={styles.bottomline}>
         <p>
           {first && (

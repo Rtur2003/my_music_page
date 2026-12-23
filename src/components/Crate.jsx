@@ -1,34 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import { albumService, albumUrl, coverArt, featured, fitTitle, shortTitle, yearRange } from '../data/music-catalog';
+import { albumService, albumUrl, coverArt, featured, fitTitle, labelOf, shortTitle, stopsOf } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
+import { useTranslation } from '../i18n/LanguageContext';
 import { usePlayer } from '../player/PlayerContext';
-import { useScene } from '../three/useScene';
-import CrateStage from './CrateStage';
+import { useRoom } from './RoomContext';
 import Timeline from './Timeline';
 import styles from './Crate.module.css';
 
 const clamp = (value) => Math.min(Math.max(value, 0), 1);
 
-// The whole discography in one record crate. Scrolling goes through it and stops at the
-// featured records; drag, tap, the arrows and the release timeline reach every other one.
-export default function Crate({ en }) {
+// The whole discography in one record crate, beside the turntable (Room.jsx). Scrolling goes
+// through it and stops at the featured records; drag, tap, the arrows and the release timeline
+// reach every other one. Everywhere, right means newer, and record 1 is the first release.
+export default function Crate() {
   const rootRef = useRef(null);
-  const crateRef = useRef(null);
-  const arrival = useRef(0);
-  const { scene, attempt, ready, fail, lose } = useScene();
+  const { room, crate: scene, chosen, choose } = useRoom();
+  const { lang } = useTranslation();
+  const en = lang === 'en';
   const { releases, live, updatedAt } = useReleases();
   const { release: current, playing, play } = usePlayer();
-  const [picked, setPicked] = useState(releases[0].id);
-  const chosen = Math.max(releases.findIndex((release) => release.id === picked), 0);
   const release = releases[chosen];
-  const onDeck = current ? releases.findIndex(({ id }) => id === current.id) : -1;
-  const sounding = playing && onDeck === chosen;
-
-  const choose = useCallback((i) => setPicked(releases[Math.min(Math.max(i, 0), releases.length - 1)].id), [releases]);
+  const sounding = playing && current?.id === release.id;
   // The records that scrolling stops at, from the front of the crate to the back.
-  const stops = useMemo(() => [...new Set([0, ...featured.map(({ id }) => releases.findIndex((r) => r.id === id))])]
-    .filter((i) => i >= 0).sort((a, b) => a - b), [releases]);
+  const stops = useMemo(() => stopsOf(releases), [releases]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -40,8 +35,7 @@ export default function Crate({ en }) {
       const { top, height } = runway.getBoundingClientRect();
       const view = window.innerHeight;
       const spare = height - view;
-      arrival.current = clamp((view - top) / (view * 1.3));
-      crateRef.current?.scrollTo(arrival.current);
+      room.current?.travelTo(clamp((view - top) / view));
       // The crate has its own record: the small one that follows the page steps aside.
       document.documentElement.toggleAttribute('data-crate', top < view * 0.45 && top + height > view * 0.55);
       if (spare < view * 0.5) return;
@@ -64,17 +58,16 @@ export default function Crate({ en }) {
       window.removeEventListener('scroll', onScroll);
       document.documentElement.removeAttribute('data-crate');
     };
-  }, [stops, choose]);
+    // `scene`: a room that has just been drawn asks where the page stands.
+  }, [stops, choose, room, scene]);
 
-  const kinds = { album: en ? 'Album' : 'Albüm', ep: 'EP', single: 'Single' };
-  const tracksOf = ({ tracks }) => tracks && (en ? `${tracks} ${tracks === 1 ? 'track' : 'tracks'}` : `${tracks} parça`);
+  const { kind, tracks } = labelOf(release, en);
   const dateOf = ({ date }, style) => date && new Intl.DateTimeFormat(en ? 'en-GB' : 'tr-TR', style).format(new Date(date));
-  const years = yearRange(releases);
   const name = shortTitle(release);
   const isFeatured = featured.some(({ id }) => id === release.id);
 
   return (
-    <div ref={rootRef} className={styles.crate} data-scene={scene}>
+    <section id="project-list" ref={rootRef} className={styles.crate} data-scene={scene}>
       <div data-runway className={styles.runway}>
         <div className={styles.frame}>
           <div className={`section-head ${styles.head}`}>
@@ -100,36 +93,15 @@ export default function Crate({ en }) {
               decoding="async"
             />
           </div>
-          {/* Pointer-only: the buttons and the timeline below do the same. */}
-          <div className={styles.sceneFrame} aria-hidden="true">
-            {scene !== 'none' && (
-              <CrateStage
-                key={`${attempt} ${releases.length} ${releases[0].id}`}
-                rootRef={rootRef}
-                releases={releases}
-                card={years ? `${years[0]}–${years[1]}` : `${releases.length} ${en ? 'recordings' : 'kayıt'}`}
-                describe={(r) => ({ title: r.title, year: r.year, kind: kinds[r.type], tracks: tracksOf(r) })}
-                chosen={chosen}
-                onDeck={onDeck}
-                arrival={arrival}
-                onPick={choose}
-                onPlay={(i) => play(releases[i])}
-                onReady={(crate) => { crateRef.current = crate; ready(); }}
-                onFail={() => { crateRef.current = null; fail(); }}
-                onLost={() => { crateRef.current = null; lose(); }}
-              />
-            )}
-          </div>
-
           <div className={styles.now}>
             <p className={styles.place}>
-              {chosen + 1} / {releases.length}
+              {releases.length - chosen} / {releases.length}
               {isFeatured && <span>{en ? 'Selected recording' : 'Seçili kayıt'}</span>}
             </p>
             <h3 key={release.id} className={styles.title} {...fitTitle(name)}>{name}</h3>
             <p className={styles.facts}>
               {name !== release.title && <span className={styles.full}>{release.title}</span>}
-              {[kinds[release.type], dateOf(release, { day: 'numeric', month: 'long', year: 'numeric' }), tracksOf(release)].filter(Boolean).join(' · ')}
+              {[kind, dateOf(release, { day: 'numeric', month: 'long', year: 'numeric' }), tracks].filter(Boolean).join(' · ')}
             </p>
             <div className={styles.actions}>
               <button type="button" className={styles.listen} onClick={() => play(release)} aria-pressed={sounding}>
@@ -140,19 +112,19 @@ export default function Crate({ en }) {
                 {albumService(release)} <ArrowUpRight size={15} aria-hidden="true" />
               </a>
               <span className={styles.steps} role="group" aria-label={en ? 'Go through the crate' : 'Kasada gezin'}>
-                <button type="button" onClick={() => choose(chosen - 1)} disabled={chosen === 0} aria-label={en ? 'Previous record' : 'Önceki kayıt'}>
+                <button type="button" onClick={() => choose(chosen + 1)} disabled={chosen === releases.length - 1} aria-label={en ? 'Older record' : 'Daha eski kayıt'}>
                   <ChevronLeft size={20} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => choose(chosen + 1)} disabled={chosen === releases.length - 1} aria-label={en ? 'Next record' : 'Sonraki kayıt'}>
+                <button type="button" onClick={() => choose(chosen - 1)} disabled={chosen === 0} aria-label={en ? 'Newer record' : 'Daha yeni kayıt'}>
                   <ChevronRight size={20} aria-hidden="true" />
                 </button>
               </span>
             </div>
           </div>
 
-          <Timeline releases={releases} chosen={release} current={current} playing={playing} onSeek={(r) => setPicked(r.id)} onPlay={play} en={en} />
+          <Timeline releases={releases} chosen={release} current={current} playing={playing} onSeek={(r) => choose(releases.indexOf(r))} onPlay={play} en={en} />
         </div>
       </div>
-    </div>
+    </section>
   );
 }

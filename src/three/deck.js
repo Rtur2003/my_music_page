@@ -1,11 +1,11 @@
 import {
-  BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
+  Box3, BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
   SpotLight, Vector2, Vector3,
 } from 'three';
 import * as engine from '../player/engine';
 import modelUrl from './models/turntable.glb.gz?url';
 import shadeUrl from './models/turntable-ao.webp?url';
-import { catalogue, createStage, lightPool, loadModel, reflect, shade, smooth } from './stage';
+import { catalogue, loadModel, reflect, shade, smooth } from './stage';
 import { coverTexture, etchTexture, labelTexture, shadeTexture } from './artwork';
 import { ETCH, vinylMaterial } from './vinyl';
 import {
@@ -35,8 +35,10 @@ const SHOTS = {
   },
 };
 
-export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost }) {
-  const [model, contact] = await Promise.all([loadModel(modelUrl), shadeTexture(shadeUrl)]);
+export const loadDeck = () => Promise.all([loadModel(modelUrl), shadeTexture(shadeUrl)]);
+
+// The turntable, a part of the room (room.js). Its spindle is the origin of the scene.
+export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onPark, onBeat }) {
   const { nodes, materials } = catalogue(model);
   const { platter, record, arm, armPitch, startButton, lift, cueLever, faderKnob } = nodes;
 
@@ -48,33 +50,14 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   // Uncoated paper: next to no shine, or the print would fade when seen from low down.
   labelMesh.material = new MeshPhysicalMaterial({ name: 'label', color: '#e9e8e4', roughness: 0.9, specularIntensity: 0.15 });
   materials.chrome.roughness = 0.15;
+  // Too small or too flat for a shadow to be seen, and a quarter of all triangles.
+  model.traverse((node) => { if (node === dots || ['ink', 'inkDark'].includes(node.material?.name)) node.castShadow = false; });
 
-  const stage = await createStage(canvas, {
-    exposure: 1.32,
-    onLost,
-    onSight,
-    update,
-    softboxes: [
-      [[-7, 11, -9], [12, 6], 8],
-      [[10, 9, 3], [3, 9], 3.4, '#fff3e4'],
-      [[-12, 5, 6], [2.4, 8], 2.6, '#e8f0ff'],
-      [[1, 14, 3], [15, 9], 2.3],
-      [[3, 6, 16], [16, 2.6], 3.4],
-      [[-11, 3, 10], [9, 3.4], 1.6], // runs along the tonearm in the close-up
-    ],
-    key: { at: [-5, 9, -4.5], power: 2.2, reach: 5.2 },
-  });
   const { scene, camera } = stage;
   // Contact shading baked from above (models/turntable.py), on the parts that lie flat.
   shade(model, contact, { left: -1.8, right: 2.73, near: 1.77, far: -1.76 }, ['plinth', 'black', 'alu']);
   reflect(scene, materials.chrome, 2);
-  const floor = lightPool({
-    radius: 6.2, color: '#141417', at: [0.4, -1.32, -0.3], softness: 13,
-    draw: (ctx) => ctx.fillRect(-2.06, -1.32, 4.45, 3.44),
-  });
-  // Its shade is painted; the sun's own shadow of the deck would draw a hard box beside it.
-  floor.receiveShadow = false;
-  scene.add(model, floor);
+  scene.add(model);
 
   const card = new MeshStandardMaterial({ color: '#17151b', roughness: 0.7 });
   const cover = new MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.42 });
@@ -83,6 +66,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   // It leans on a rest that the deck hides from every shot.
   sleeve.position.set(-0.05, SLEEVE_AT, -2.62);
   sleeve.rotation.set(-0.2, 0.05, 0.012, 'YXZ');
+  card.clippingPlanes = cover.clippingPlanes = [new Plane(new Vector3(0, 1, 0), 0.88)];
   scene.add(sleeve);
 
   // Red means sound: the strobe wakes with the music, and so does the stylus lamp.
@@ -99,7 +83,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   const leverRest = cueLever.quaternion.clone();
   const lean = new Quaternion();
   const sideways = new Vector3(0, 0, 1);
-  const look = { eye: new Vector3(), target: new Vector3(), stylus: new Vector3() };
+  const stylus = new Vector3();
   let scroll = 0;
   let scrollShown = 0;
   let platterAngle = 0;
@@ -114,25 +98,22 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   let pitch = 1;
   let press = 0;
   let hold = null; // { kind: 'record' | 'arm' | 'fader' | 'press', ... }
-  let hover = null;
   let parked = false;
   let atEnd = false; // the closing view: the record has played out
   let raised = false; // its needle is lifted off
+  let clearing = false; // the record is being changed: the arm stays on its rest
+  let shaded = 0; // arm angle that the shadows were last drawn for
+  let distant = 0; // how far the camera has gone over to the crate
   const held = (kind) => hold?.kind === kind && !hold.pending;
 
   // The motor keeps running while nobody watches: no spin-up on return, no bend in the music.
   function catchUp() {
     if (engine.status().playing) platterSpeed = recordSpeed = still ? 0 : PLAY_SPEED * pitch;
   }
-  function onSight(seen) {
-    if (seen) return catchUp();
-    if (hold) cancel();
-    return engine.setRate(pitch);
-  }
 
   function update(dt) {
     clock += dt;
-    const { loaded, playing, ended, time, duration } = engine.status();
+    const { loaded, playing, waiting, ended, time, duration } = engine.status();
     engine.readBands(bands);
     if (playing) parked = false;
     if (hold?.pending && performance.now() - hold.since > GRAB) hold.pending = false;
@@ -160,12 +141,17 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     const before = position;
     if (held('arm')) {
       position = { yaw: before.yaw + (hold.yaw - before.yaw) * Math.min(1, dt * 18), lift: Math.min(1, before.lift + dt * 6) };
+    } else if (clearing) {
+      position = cue(before, REST_YAW, true, dt * 1.5);
     } else if (loaded && !ended && !parked) {
-      position = cue(before, yawForProgress(time / duration), true, dt);
+      const goal = yawForProgress(time / duration);
+      position = cue(before, goal, true, dt);
+      // The sound of a new record starts when the needle touches it.
+      if (waiting && position.lift < 0.1 && Math.abs(position.yaw - goal) < 0.01) engine.drop();
     } else if (atEnd && !parked) {
       position = cue(before, RUN_OUT, !raised, dt);
     } else {
-      const reach = smooth(0.12, 0.62, scrollShown);
+      const reach = distant > 0.5 ? 0 : smooth(0.12, 0.62, scrollShown);
       position = cue(before, REST_YAW + (LEAD_IN - REST_YAW) * reach, reach < 0.02, dt);
     }
     const inGroove = position.lift < 0.05 && overRecord(position.yaw);
@@ -175,7 +161,11 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     lift.position.y = position.lift * 0.012;
     cueLever.quaternion.copy(leverRest).multiply(lean.setFromAxisAngle(sideways, position.lift * 0.42));
     const armMoved = Math.abs(position.yaw - before.yaw) > 1e-5 || Math.abs(position.lift - before.lift) > 1e-4;
-    if (armMoved || press > 0.01) stage.refreshShadows();
+    // In the groove the arm creeps: a new shadow now and then will do.
+    if (Math.abs(position.yaw - shaded) > 0.0015 || position.lift !== before.lift || press > 0.01) {
+      shaded = position.yaw;
+      stage.refreshShadows();
+    }
 
     press += ((hold?.kind === 'press' ? 1 : 0) - press) * Math.min(1, dt * 24);
     startButton.position.y = -press * 0.012;
@@ -201,48 +191,45 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     materials.led33.emissiveIntensity = glow * 3;
     materials.lamp.emissiveIntensity = lit * 3.2;
 
-    frameCamera(dt);
+    // Upright screens have no room beside the title for the sleeve; in the closing view
+    // it would only show as a corner in the dark.
+    const gone = smooth(0.04, 0.4, distant);
+    sleeve.visible = !atEnd && gone < 1 && camera.aspect > 0.95;
+    scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
+    // Up close the title stands in the caption: the sleeve sinks until its own is out of view.
+    // The crate has a sleeve of the same record, so on the way there it goes down altogether.
+    sleeve.position.y = SLEEVE_AT - closeness() * 0.62 - gone * 2;
     const settling = Math.abs(scroll - scrollShown) > 0.0004;
     return playing || hold !== null || settling || armMoved || live > 0 || glow > 0.004 && glow < 0.996
       || Math.abs(platterSpeed) > 0.4 || Math.abs(recordSpeed) > 0.4 || beat > 0.001 || press > 0.01;
   }
 
-  function frameCamera(dt) {
-    // Upright screens have no room beside the title for the sleeve; in the closing view
-    // it would only show as a corner in the dark.
-    sleeve.visible = !atEnd && camera.aspect > 0.95;
-    scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
+  const closeness = () => (still ? 0 : smooth(0.05, 0.92, scrollShown));
+  // Where the camera wants to be for this part of the page: { eye, target, fov }.
+  function frame(shot) {
     const { rest, near, end } = camera.aspect > 0.95 ? SHOTS.wide : SHOTS.tall;
+    const { eye, target } = shot;
+    shot.lift = 0;
     if (atEnd) {
-      const [eye, target, fov] = end;
-      camera.position.fromArray(eye);
-      camera.lookAt(look.target.fromArray(target));
-      if (camera.fov !== fov) {
-        camera.fov = fov;
-        camera.updateProjectionMatrix();
-      }
+      eye.fromArray(end[0]);
+      target.fromArray(end[1]);
+      shot.fov = end[2];
       return;
     }
-    const t = still ? 0 : smooth(0.05, 0.92, scrollShown);
-    // Up close the title stands in the caption: the sleeve sinks until its own is out of view.
-    sleeve.position.y = SLEEVE_AT - t * 0.62;
-    // The close-up follows the stylus, wherever the arm has carried it.
-    const { eye, target, stylus } = look;
-    nodes.armPitch.updateWorldMatrix(true, false);
-    stylus.set(0, -0.2, 2.3).applyMatrix4(nodes.armPitch.matrixWorld);
+    const t = closeness();
+    // The close-up follows the stylus over the record. On its way to the rest it is let go.
+    const { y } = arm.rotation;
+    arm.rotation.y = Math.min(y, LEAD_IN);
+    armPitch.updateWorldMatrix(true, false);
+    stylus.set(0, -0.2, 2.3).applyMatrix4(armPitch.matrixWorld);
+    arm.rotation.y = y;
     const mix = (i, k) => rest[i][k] * (1 - t) + (near[i][k] + [stylus.x, stylus.y, stylus.z][k]) * t;
     eye.set(mix(0, 0), mix(0, 1) + Math.sin(t * Math.PI) * 0.6, mix(0, 2));
     target.set(mix(1, 0), mix(1, 1), mix(1, 2));
     // Wide windows see more table, narrow ones step back so the deck still fits.
     const fit = camera.aspect > 0.95 ? Math.max(1, 1.62 / camera.aspect) : Math.max(1, 0.535 / camera.aspect);
     eye.sub(target).multiplyScalar(1 + (fit - 1) * (1 - t)).add(target);
-    camera.position.copy(eye);
-    camera.lookAt(target);
-    const fov = rest[2] + (near[2] - rest[2]) * t;
-    if (Math.abs(camera.fov - fov) > 0.001) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
+    shot.fov = rest[2] + (near[2] - rest[2]) * t;
   }
 
   // ---- Hands on the deck. Everything reachable lies on one of two levels, the record or
@@ -281,29 +268,26 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     faderKnob.position.z = -fader / 100;
   };
 
-  const down = (event) => {
-    if (event.button !== 0 || hold) return;
+  function grab(event) {
     const spot = locate(event);
     const touch = event.pointerType !== 'mouse';
     const kind = partAt(spot, touch);
-    if (!kind) return;
-    canvas.setPointerCapture(event.pointerId);
-    hold = { kind, id: event.pointerId, at: angleAt(spot), turned: 0, yaw: position.yaw, slip: position.yaw - bearing(spot.x, spot.y), x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader, pending: touch && kind !== 'press' };
+    if (!kind) return false;
+    // From the crate the deck is small: there it only starts and stops.
+    if (distant > 0.5 && kind !== 'record' && kind !== 'press') return false;
+    hold = { kind, at: angleAt(spot), turned: 0, yaw: position.yaw, slip: position.yaw - bearing(spot.x, spot.y), x: event.clientX, y: event.clientY, moved: 0, since: performance.now(), fader, pending: touch && kind !== 'press' };
     if (held('fader')) setFader(spot.low.y);
     if (kind !== 'record') event.preventDefault();
-    canvas.style.cursor = 'grabbing';
     stage.invalidate();
+    return true;
+  }
+  const hint = (event) => {
+    const part = partAt(locate(event), false);
+    if (distant > 0.5) return part === 'record' || part === 'press' ? 'pointer' : '';
+    return { arm: 'grab', fader: 'ns-resize', press: 'pointer', record: 'grab' }[part] ?? '';
   };
-  const move = (event) => {
-    if (!hold) {
-      const next = partAt(locate(event), false);
-      if (next !== hover) {
-        hover = next;
-        canvas.style.cursor = { arm: 'grab', fader: 'ns-resize', press: 'pointer', record: 'grab' }[next] ?? '';
-      }
-      return;
-    }
-    if (event.pointerId !== hold.id) return;
+  function drag(event) {
+    if (!hold) return;
     const spot = locate(event);
     if (!spot) return;
     const [dx, dy] = [event.clientX - hold.x, event.clientY - hold.y];
@@ -323,13 +307,11 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       setFader(spot.low.y);
     }
     stage.invalidate();
-  };
-  const up = (event) => {
-    if (!hold || event.pointerId !== hold.id) return;
+  }
+  function letGo() {
+    if (!hold) return;
     const { kind, moved, since, yaw } = hold;
     hold = null;
-    canvas.style.cursor = '';
-    hover = null;
     const tap = moved < 6 && performance.now() - since < 400;
     if (kind === 'press' || (kind === 'record' && tap)) onTap?.();
     if (kind === 'arm') {
@@ -341,45 +323,67 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       }
     }
     stage.invalidate();
-  };
+  }
   // The browser took the gesture over for scrolling: never a tap.
   function cancel() {
     if (hold?.kind === 'fader') setFader(hold.fader);
     hold = null;
     stage.invalidate();
   }
-  // A quick swipe scrolls the page; once the arm or the fader is in hand, the page stays put.
-  const grip = (event) => {
-    if ((held('arm') || held('fader')) && event.cancelable) event.preventDefault();
-  };
-  canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', cancel);
-  canvas.addEventListener('touchmove', grip, { passive: false });
-  const unsubscribe = engine.subscribe(stage.invalidate);
 
   let shown = 0;
+  let dress = null; // what puts the next label and sleeve on
   let etched = false;
+  record.updateWorldMatrix(true, true);
+  const top = new Box3().setFromObject(vinylMesh).max.y;
   return {
-    // Label, sleeve and track bands of the release on the deck.
+    update, frame, grab, drag, letGo, cancel, hint, catchUp,
+    // A quick swipe scrolls the page; once the arm or the fader is in hand, the page stays put.
+    get grips() { return held('arm') || held('fader'); },
+    idle() {
+      if (hold) cancel();
+      engine.setRate(pitch);
+    },
+    setDistant(share) { distant = share; },
+    // Changing the record: the arm goes to its rest, the record is lifted off, another one lands.
+    clear() { clearing = true; },
+    get isClear() { return distanceToArm(0, 0, position.yaw) > OUTER + 8; },
+    lift() { record.visible = false; },
+    land() {
+      record.visible = true;
+      clearing = false;
+      dress?.();
+    },
+    // Where a record lies on the platter: height of its upper face, and its turn in radians.
+    top,
+    get turn() { return -recordAngle * DEG; },
+    // Label, sleeve and track bands of the release on the deck. While the record is being
+    // changed they wait for land().
     async show({ title, year, kind, tracks, trackCount, cover: src }) {
       const turn = ++shown;
+      dress = null;
       const [print, art] = await Promise.all([labelTexture({ title, year, kind, tracks }), coverTexture(src).catch(() => null)]);
-      if (turn !== shown) return;
-      labelMesh.material.map?.dispose();
-      labelMesh.material.map = print;
-      labelMesh.material.color.set('#ffffff');
-      labelMesh.material.needsUpdate = true;
-      if (art) {
+      if (turn !== shown) {
+        print.dispose();
+        art?.dispose();
+        return;
+      }
+      dress = () => {
+        dress = null;
+        labelMesh.material.map?.dispose();
+        labelMesh.material.map = print;
+        labelMesh.material.color.set('#ffffff');
+        labelMesh.material.needsUpdate = true;
+        vinyl.setTracks(trackCount);
+        if (!art) return;
         cover.map?.dispose();
         cover.map = cover.emissiveMap = art;
         cover.emissive.set('#ffffff');
         cover.emissiveIntensity = 0.42;
         cover.color.set('#ffffff');
         cover.needsUpdate = true;
-      }
-      vinyl.setTracks(trackCount);
+      };
+      if (!clearing) dress();
       stage.refreshShadows();
       stage.invalidate();
     },
@@ -405,20 +409,6 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     scrollTo(progress) {
       scroll = progress;
       stage.invalidate();
-    },
-    async ready() {
-      await stage.ready();
-      catchUp();
-    },
-    stage,
-    dispose() {
-      unsubscribe();
-      canvas.removeEventListener('pointerdown', down);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('pointerup', up);
-      canvas.removeEventListener('pointercancel', cancel);
-      canvas.removeEventListener('touchmove', grip);
-      stage.dispose();
     },
   };
 }

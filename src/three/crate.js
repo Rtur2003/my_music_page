@@ -3,7 +3,7 @@ import {
   MeshStandardMaterial, PlaneGeometry, Quaternion, Raycaster, Shape, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
 import modelUrl from './models/crate.glb.gz?url';
-import { catalogue, createStage, lightPool, loadModel, reflect } from './stage';
+import { catalogue, loadModel, reflect } from './stage';
 import { coverTexture, labelTexture } from './artwork';
 import { grain } from './grain';
 import { createSleeves } from './sleeves';
@@ -17,17 +17,22 @@ const DRAG = 26; // pixels of pull per sleeve
 const PEEK = 9; // mm that a packed sleeve comes up under the pointer
 const LOOK = 0.62; // how far the record of the chosen sleeve looks out
 const CLEAR = 3.16; // where it has left its sleeve
-const TRIP = [1.15, 0.8]; // seconds from the sleeve to the turntable: the first time, and after that
+const TRIP = [1.35, 1.1]; // seconds from the sleeve to the turntable: the first time, and after that
+const RETURN = 1.05; // seconds from the turntable back into the crate
+const HEAD_START = 0.4; // seconds by which the old record clears the turntable, so that the two never touch
+const SLIDING = 0.42; // share of a trip in which the record leaves its sleeve
+const UPRIGHT = 1.6; // turn of the studio in which upright lacquer looks black
 
-// Camera: [eye, target, field of view], from first sight to browsing. One unit is 100 mm.
+// Where the crate stands: on the same surface as the deck, in front of it to the left.
+export const CRATE_AT = [-5.6, -0.88, 3];
+// Camera, seen from the crate. Wide windows show crate and deck side by side. Upright ones have
+// room for one: they turn to the deck (`aside`) while it matters, and keep the lower third for
+// the caption, so the picture moves up by `lift`.
 const SHOTS = {
-  wide: {
-    far: [[-7.4, 10.6, 16.4], [-2.3, 1.9, 0], 27],
-    near: [[-6, 9.5, 14.9], [-2.26, 2.3, 0.1], 27],
-  },
+  wide: { eye: [-4.45, 10.6, 17.4], target: [-0.6, 1.95, 0], fov: 27 },
   tall: {
-    far: [[-3.6, 10.9, 17.8], [0.24, 2.1, 0], 27],
-    near: [[-2.9, 9.9, 15.9], [0.24, 2.55, 0], 27],
+    eye: [-2.9, 9.9, 15.9], target: [0.24, 2.55, 0], fov: 41, lift: 0.18,
+    aside: { eye: [-1.6, 12, 19], target: [2.6, 2.2, -1] },
   },
 };
 
@@ -90,52 +95,35 @@ function record() {
   // Its shadow would lie on the floor as a loose oval, away from everything.
   disc.receiveShadow = true;
   node.add(disc, label);
-  return { node, vinyl, labelMesh: label, label: label.material };
+  node.visible = false;
+  node.matrixAutoUpdate = false;
+  return { node, vinyl, label };
 }
 
 // `releases`: newest first, each with { id, title, year, type, tracks }. `card`: what the
 // brass frame says. `cover(release, large)`: picture address. `describe(release)`: label text.
-export async function createCrate(canvas, { releases, card, cover, describe, onPick, onPlay, onLost }) {
-  const [model] = await Promise.all([
-    loadModel(modelUrl),
-    document.fonts?.load('700 84px Archivo', '0123456789').catch(() => {}),
-  ]);
-  const { materials } = catalogue(model);
+export const loadCrate = () => Promise.all([
+  loadModel(modelUrl),
+  document.fonts?.load('700 84px Archivo', '0123456789').catch(() => {}),
+]);
 
-  const stage = await createStage(canvas, {
-    exposure: 1.3,
-    onLost,
-    onSight: (seen) => { if (!seen) release(); },
-    update,
-    softboxes: [
-      [[-7, 11, -9], [12, 6], 7],
-      [[10, 9, 3], [3, 9], 3, '#fff3e4'],
-      [[-12, 5, 6], [2.4, 8], 2.6, '#e8f0ff'],
-      [[1, 14, 3], [15, 9], 2.3],
-      [[2, 7, 16], [16, 3], 2.6],
-      [[3, -1.5, 15], [13, 3.4], 2.2], // lies in the brass and along the front board
-      [[-2, -9, 8], [15, 10], 1.5], // the lit floor, seen in covers that lean forward
-    ],
-    key: { at: [-5.2, 11, 5.6], power: 2.5, reach: 5.4 },
-  });
-  const { scene, camera, sun } = stage;
-  // Sleeves stand a few millimetres apart: a looser shadow keeps stripes off the covers.
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.bias = -0.0009;
-  sun.shadow.radius = 11;
+// The record crate, a part of the room (room.js). `platter`: { top, turn } of the deck beside it.
+export function createCrate(stage, canvas, [model], platter, { releases, card, cover, describe, onPick, onPlay }) {
+  const { materials } = catalogue(model);
+  const { scene, camera } = stage;
+  const group = new Group();
+  group.position.set(...CRATE_AT);
+  group.visible = false;
+  group.updateMatrixWorld();
+  scene.add(group);
+
   model.traverse((node) => {
-    if (node.isMesh && ['stain', 'plyX', 'plyY', 'brass'].includes(node.material.name)) grain(node.material, node.material.name);
+    if (node.isMesh && ['stain', 'plyX', 'plyY', 'brass'].includes(node.material.name)) grain(node.material, node.material.name, CRATE_AT);
   });
   reflect(scene, materials.brass, 1.7);
   reflect(scene, materials.stain, 0.6);
 
-  const floor = lightPool({
-    radius: 6.8, color: '#151518', at: [0, 0, 0], softness: 12, contact: 1.6,
-    draw: (ctx) => ctx.fillRect(-1.78, -1.8, 3.56, 3.6),
-  });
-  floor.material.dithering = true;
-  floor.material.opacity = 0.68; // the crate, not the floor, is what the light is for
-  scene.add(model, floor);
+  group.add(model);
 
   const note = new Mesh(new PlaneGeometry(0.99, 0.37), new MeshStandardMaterial({
     roughness: 0.86,
@@ -155,7 +143,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   }));
   note.position.set(0, 0.92, 1.776);
   note.receiveShadow = true;
-  scene.add(note);
+  group.add(note);
 
   // ---- What stands in the crate: sleeves in order of release, a card before each older year.
   const items = [];
@@ -165,7 +153,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   releases.forEach((entry, i) => {
     if (i && entry.year && entry.year !== releases[i - 1].year) {
       const node = yearCard(String(entry.year), years.length % 3, paper);
-      scene.add(node);
+      group.add(node);
       years.push(node);
       items.push({ node, thick: DIVIDER });
     }
@@ -178,35 +166,39 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     ctx.fillRect(0, 0, 2, 2);
   });
   const sleeves = createSleeves(releases.map((entry) => cover(entry, false)), blank);
-  scene.add(sleeves.mesh);
+  group.add(sleeves.mesh);
 
-  const disc = record();
-  disc.node.visible = false;
-  disc.node.matrixAutoUpdate = false;
-  // Upright it would mirror the panel behind the camera and turn grey. Turned, the studio draws
-  // the two bright wedges that black lacquer shows.
-  const studio = reflect(scene, disc.vinyl.material, 1.35).envMapRotation = new Euler(0, 1.6, 0);
-  scene.add(disc.node);
+  // Two records are enough: one is in or beside its sleeve while the other lies on the deck.
+  // Upright they would mirror the panel behind the camera and turn grey. Turned, the studio
+  // draws the two bright wedges that black lacquer shows.
+  const discs = [record(), record()];
+  let [disc, lent] = discs; // the one for the hand, and the one that lies on the deck
+  for (const each of discs) {
+    each.studio = reflect(scene, each.vinyl.material, 1.35).envMapRotation = new Euler(0, UPRIGHT, 0);
+    scene.add(each.node);
+  }
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let chosen = 0;
-  let scroll = 0;
-  let scrollShown = 0;
   let hold = null;
   let hovered = -1; // item under the pointer
   const peek = new Float32Array(items.length);
-  let onDeck = -1; // the release whose record is on the turntable
-  // The one record to be seen: whose it is, how much of LOOK it looks out of its sleeve (0 to 1),
-  // and how far it is on its way to the turntable (0 to 1).
+  let onDeck = 0; // the release whose record is on the turntable
+  // The record to be seen beside its sleeve: whose it is, and how much of LOOK it looks out (0 to 1).
   let owner = 0;
   let slide = 1;
   let slideSpeed = 0;
-  let trip = 0;
+  // Records under way: { i, t, disc, done } to the turntable, and { i, t, disc } back into the crate.
+  let going = null;
+  let coming = null;
   let trips = 0;
+  let lying = false; // the hand's own record stands in for the one on the turntable
+  let queued = null; // a sleeve asked for while the hand is still busy with a record
 
   const frame = new Matrix4();
   const spot = new Vector3();
   const place = new Matrix4();
+  const place2 = new Matrix4();
   const frames = items.map(() => new Matrix4());
 
   // ---- Laying everything out from the state of the rack.
@@ -249,57 +241,128 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     stage.refreshShadows();
   }
 
-  // The record leaves through the open side, straight along the sleeve. Once it is clear it
-  // turns level and is carried off to the right, the way to the deck.
+  // ---- Records on their way. Out through the open side of the sleeve, over in an arc, level on
+  // the way, down onto the spindle. The way back ends from above, behind the sleeve it belongs to.
   const from = new Vector3();
-  const exit = new Vector3();
+  const over = new Vector3();
+  const above = new Vector3();
+  const end = new Vector3();
   const turned = new Quaternion();
-  const level = new Quaternion().setFromEuler(new Euler(0.16, 0.6, -0.1));
+  const level = new Quaternion();
+  const upAxis = new Vector3(0, 1, 0);
   const one = new Vector3(1, 1, 1);
+  const start = new Matrix4(); // the sleeve that the travelling record came out of
+  const arc = (a, b, c, d, t) => {
+    const s = 1 - t;
+    return a.multiplyScalar(s * s * s).addScaledVector(b, 3 * s * s * t).addScaledVector(c, 3 * s * t * t).addScaledVector(d, t * t * t);
+  };
+  // In the plane of its sleeve: `out` to the open side, `up` out of the top.
+  function inSleeve(matrix, sleeve, out, up) {
+    matrix.copy(sleeve).multiply(place.makeTranslation(out, SIDE / 2 + up, up ? -0.012 : 0));
+    return matrix.multiply(place.makeRotationX(Math.PI / 2)).multiply(place.makeRotationY(-out * 0.6));
+  }
+  const onPlatter = () => {
+    end.set(0, platter.top - 0.0125, 0);
+    level.setFromAxisAngle(upAxis, platter.turn);
+  };
+  function pose({ node, vinyl, label, studio }, sleeve, mouth, flat) {
+    node.visible = true;
+    node.matrixWorldNeedsUpdate = true;
+    vinyl.setPlace(node.matrix);
+    vinyl.setMouth(sleeve, mouth);
+    label.visible = mouth < 0.52;
+    studio.y = UPRIGHT * (1 - flat);
+    // Half way over it would face the light above: less of it, or the lacquer turns grey.
+    vinyl.material.envMapIntensity = 1.35 - 0.35 * flat - 0.7 * Math.sin(flat * Math.PI);
+  }
   function carry() {
-    disc.node.visible = trip < 1 && (slide > 0.002 || trip > 0);
-    if (!disc.node.visible) return;
-    const out = slide * LOOK + (CLEAR - slide * LOOK) * ease(Math.min(trip / 0.45, 1));
-    const { matrix } = disc.node;
-    place.makeTranslation(out, SIDE / 2, 0);
-    matrix.copy(frames[itemOf[owner]]).multiply(place);
-    place.makeRotationX(Math.PI / 2);
-    matrix.multiply(place);
-    place.makeRotationY(-out * 0.6);
-    matrix.multiply(place);
-    const off = Math.min(Math.max((trip - 0.36) / 0.64, 0), 1);
-    if (off > 0) {
-      matrix.decompose(from, turned, spot);
-      exit.set(1.5, -0.42, 0.5).unproject(camera).sub(camera.position).setLength(camera.position.length() * 0.62).add(camera.position);
-      from.lerp(exit, off * off * (1.6 - 0.6 * off));
-      from.y += Math.sin(off * Math.PI) * 0.42;
-      turned.slerp(level, ease(off));
-      matrix.compose(from, turned, one);
+    disc.node.visible = lent.node.visible = false;
+    if (going?.t > 0) {
+      const { matrix } = going.disc.node;
+      if (going.t < SLIDING) start.multiplyMatrices(group.matrixWorld, frames[itemOf[going.i]]);
+      const out = slide * LOOK + (CLEAR - slide * LOOK) * ease(Math.min(going.t / SLIDING, 1));
+      inSleeve(matrix, start, out, 0);
+      const off = Math.min(Math.max((going.t - SLIDING * 0.8) / (1 - SLIDING * 0.8), 0), 1);
+      const flat = ease(Math.min(off * 1.2, 1));
+      if (off > 0) {
+        onPlatter();
+        matrix.decompose(from, turned, spot);
+        over.copy(from).add(spot.set(0.7, 1.1, 0));
+        above.copy(end).add(spot.set(0, 1.35, 0.2));
+        matrix.compose(arc(from, over, above, end, ease(off)), turned.slerp(level, flat), one);
+      }
+      pose(going.disc, start, SIDE / 2 - out - off * 4, flat);
+    } else if (owner !== onDeck && slide > 0.002 && group.visible) {
+      const sleeve = place2.multiplyMatrices(group.matrixWorld, frames[itemOf[owner]]);
+      const out = slide * LOOK;
+      inSleeve(disc.node.matrix, sleeve, out, 0);
+      pose(disc, sleeve, SIDE / 2 - out, 0);
     }
-    disc.node.matrixWorldNeedsUpdate = true;
-    disc.vinyl.setPlace(matrix);
-    disc.vinyl.setMouth(frames[itemOf[owner]], SIDE / 2 - out - off * 4);
-    disc.labelMesh.visible = out > SIDE / 2 - 0.52;
-    studio.y = 1.6 * (1 - ease(off));
+    if (lying) {
+      onPlatter();
+      lent.node.matrix.compose(end, level, one);
+      pose(lent, place2.identity(), -9, 1);
+    }
+    if (coming) {
+      const { matrix } = coming.disc.node;
+      const sleeve = place2.multiplyMatrices(group.matrixWorld, frames[itemOf[coming.i]]);
+      const fall = Math.min(Math.max((coming.t - 0.66) / 0.34, 0), 1);
+      const lift = ease(Math.min(coming.t / 0.72, 1));
+      inSleeve(matrix, sleeve, 0, SIDE * 1.12 * (1 - fall * fall));
+      if (lift < 1) {
+        matrix.decompose(above, turned, spot);
+        onPlatter();
+        from.copy(end);
+        over.copy(end).add(spot.set(-0.1, 2.6, -0.9));
+        spot.copy(above).add(end.set(0.6, 1.6, coming.side));
+        const free = ease(Math.min(lift * 1.25, 1));
+        matrix.compose(arc(from, over, spot, above, lift), level.slerp(turned, free), one);
+      }
+      pose(coming.disc, sleeve, -9, 1 - lift);
+    }
   }
 
   function moveRecord(dt) {
-    if (owner !== chosen && (trip === 1 || (trip === 0 && slide < 0.01))) {
+    let moving = false;
+    if (going) {
+      const ready = !coming && owner === going.i && rack.shown && rack.target === itemOf[going.i];
+      // Half out, it waits until the old record is off the turntable.
+      const free = going.cleared && (!coming || coming.t * RETURN > going.lead);
+      if (going.t > 0 ? free || going.t < SLIDING * 0.2 : ready) going.t = Math.min(1, going.t + dt / TRIP[Math.min(trips, 1)]);
+      if (going.t === 1) land();
+      moving = true;
+    }
+    if (coming) {
+      coming.t = Math.min(1, coming.t + dt / RETURN);
+      if (coming.t === 1) coming = null;
+      moving = true;
+    }
+    if (queued !== null && !(going?.t < SLIDING)) {
+      const next = queued;
+      queued = null;
+      turnTo(next);
+    }
+    if (going?.t > 0 || coming) return moving;
+    if (owner !== chosen && (owner === onDeck || slide < 0.01)) {
       owner = chosen;
       slide = slideSpeed = 0;
-      trip = onDeck === owner ? 1 : 0;
-      print(owner);
+      if (owner !== onDeck) print(disc, owner);
     }
     const goal = owner === chosen && rack.shown && rack.target === itemOf[chosen] ? 1 : 0;
     const pull = goal ? 11 : 24;
     slideSpeed += ((goal - slide) * pull * pull - 2 * pull * slideSpeed) * dt;
     slide = Math.max(0, slide + slideSpeed * dt);
-    const gone = onDeck === owner ? 1 : 0;
-    const step = still ? 1 : dt / TRIP[Math.min(trips, 1)];
-    const travels = trip !== gone;
-    trip = gone ? Math.min(1, trip + step) : Math.max(0, trip - step);
-    if (travels && trip === gone) trips++;
-    return travels || owner !== chosen || Math.abs(goal - slide) > 0.002 || Math.abs(slideSpeed) > 0.01;
+    return moving || owner !== chosen || Math.abs(goal - slide) > 0.002 || Math.abs(slideSpeed) > 0.01;
+  }
+  function land() {
+    const { i, done } = going;
+    going = null;
+    [disc, lent] = [lent, disc];
+    onDeck = i;
+    slide = slideSpeed = 0;
+    trips++;
+    if (lent.prints !== i) print(lent, i);
+    done();
   }
 
   function lookIn(dt) {
@@ -332,48 +395,55 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
         fading = true;
       }
     }
-    scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 7));
-    aim();
-    return moving || fading || hold !== null || Math.abs(scroll - scrollShown) > 0.0004;
+    return moving || fading || hold !== null;
   }
 
-  const eye = new Vector3();
-  const target = new Vector3();
-  function aim() {
+  // Where the camera wants to be to go through the crate; `aside` (0 to 1) turns to the deck.
+  function frameShot(shot, aside) {
     const wide = camera.aspect > 0.95;
-    const { far, near } = wide ? SHOTS.wide : SHOTS.tall;
-    const t = still ? 1 : ease(Math.min(Math.max(scrollShown, 0), 1));
-    eye.fromArray(far[0]).lerp(spot.fromArray(near[0]), t);
-    target.fromArray(far[1]).lerp(spot.fromArray(near[1]), t);
-    const fit = wide ? Math.max(1, 1.6 / camera.aspect) : Math.max(1, 0.62 / camera.aspect);
+    const view = wide ? SHOTS.wide : SHOTS.tall;
+    const { eye, target } = shot;
+    eye.fromArray(view.eye);
+    target.fromArray(view.target);
+    if (view.aside) {
+      eye.lerp(spot.fromArray(view.aside.eye), aside);
+      target.lerp(spot.fromArray(view.aside.target), aside);
+    }
+    const fit = Math.max(1, (wide ? 1.6 : 0.4) / camera.aspect);
     eye.sub(target).multiplyScalar(fit).add(target);
-    camera.position.copy(eye);
-    camera.lookAt(target);
+    eye.add(group.position);
+    target.add(group.position);
+    shot.fov = view.fov;
+    shot.lift = view.lift ?? 0;
   }
 
   // ---- Full-size covers: the chosen sleeve and the one at the very front.
   const sharp = [null, null];
+  const large = [null, null];
   async function sharpen(slot, i) {
     if (sharp[slot] === i) return;
     sharp[slot] = i;
     sleeves.sharpen(slot, -1, blank);
+    large[slot]?.dispose();
+    large[slot] = null;
     const art = await coverTexture(cover(releases[i], true)).catch(() => null);
     if (!art || sharp[slot] !== i) return art?.dispose();
+    large[slot] = art;
     sleeves.sharpen(slot, i, art);
     stage.invalidate();
     return undefined;
   }
-  let printed = 0;
-  async function print(i) {
-    const turn = ++printed;
+  async function print(on, i) {
+    on.prints = i;
     const art = await labelTexture(describe(releases[i]), 512);
-    if (turn !== printed) return art.dispose();
+    if (on.prints !== i) return art.dispose();
     art.flipY = true;
-    disc.label.map?.dispose();
-    disc.label.map = art;
-    disc.label.color.set('#ffffff');
-    disc.label.needsUpdate = true;
-    disc.vinyl.setTracks(releases[i].tracks);
+    const { material } = on.label;
+    material.map?.dispose();
+    material.map = art;
+    material.color.set('#ffffff');
+    material.needsUpdate = true;
+    on.vinyl.setTracks(releases[i].tracks);
     stage.invalidate();
     return undefined;
   }
@@ -381,17 +451,21 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   // `now`: without going through the crate, for a scene that nobody has seen yet.
   function seek(i, { quiet = false, now = false } = {}) {
     const next = Math.min(Math.max(i, 0), releases.length - 1);
-    if (next === chosen) return;
-    chosen = next;
-    rack.seek(itemOf[next]);
+    if (next === (queued ?? chosen)) return;
+    if (going?.t < SLIDING) queued = next;
+    else turnTo(next);
     if (still || now) rack.finish();
-    if (now) trip = slide = 0;
+    if (now) slide = 0;
     window.clearTimeout(settle);
     settle = window.setTimeout(() => {
       sharpen(0, chosen);
     }, hold ? 160 : 60);
     if (!quiet) onPick?.(next);
     stage.invalidate();
+  }
+  function turnTo(next) {
+    chosen = next;
+    rack.seek(itemOf[next]);
   }
   let settle = 0;
 
@@ -404,6 +478,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     const box = canvas.getBoundingClientRect();
     pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
     ray.setFromCamera(pointer, camera);
+    ray.ray.origin.sub(group.position);
     let nearest = Infinity;
     let found = -1;
     items.forEach(({ sleeve }, i) => {
@@ -415,7 +490,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       if (!(along > 0) || along > nearest) return;
       const x = spot.x + heading.x * along;
       const y = spot.y + heading.y * along;
-      const onRecord = sleeve === owner && trip === 0 && Math.hypot(x - slide * LOOK, y - SIDE / 2) < 1.5;
+      const onRecord = sleeve === owner && owner !== onDeck && !going && Math.hypot(x - slide * LOOK, y - SIDE / 2) < 1.5;
       // The slice of a packed sleeve that can be seen is thin: allow a little above it.
       if (!onRecord && (Math.abs(x) > SIDE / 2 || y < 0 || y > SIDE + 0.04)) return;
       nearest = along;
@@ -426,35 +501,28 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
 
   // The direction in which the crate runs towards the viewer, on the screen.
   function pullAxis() {
-    const back = new Vector3(0, 3, -1.6).project(camera);
-    const front = new Vector3(0, 3, 1.6).project(camera);
+    const back = new Vector3(0, 3, -1.6).add(group.position).project(camera);
+    const front = new Vector3(0, 3, 1.6).add(group.position).project(camera);
     const axis = new Vector2((front.x - back.x) * camera.aspect, back.y - front.y);
     return axis.normalize();
   }
-  function hover(item) {
-    canvas.style.cursor = item < 0 ? '' : items[item].sleeve === chosen ? 'pointer' : 'grab';
-    if (item === hovered) return;
-    hovered = item;
-    stage.invalidate();
+  function hint(event) {
+    const item = event ? itemAt(event) : -1;
+    if (item !== hovered) {
+      hovered = item;
+      stage.invalidate();
+    }
+    return item < 0 ? '' : items[item].sleeve === chosen ? 'pointer' : 'grab';
   }
-  const leave = () => hover(-1);
-  const down = (event) => {
-    if (event.button !== 0 || hold) return;
+  // A finger may start beside the crate (`loose`); a mouse shows by its cursor where it can pull.
+  function grab(event, loose) {
     const touch = event.pointerType !== 'mouse';
     const item = itemAt(event);
-    // A finger may start beside the crate; a mouse shows by its cursor where it can pull.
-    if (item < 0 && !touch) return;
-    const over = items[item]?.sleeve;
-    canvas.setPointerCapture(event.pointerId);
-    hold = { id: event.pointerId, x: event.clientX, y: event.clientY, from: chosen, over, moved: 0, since: performance.now(), axis: touch ? new Vector2(-1, 0) : pullAxis(), last: 0, speed: 0, at: performance.now(), pending: touch };
-    canvas.style.cursor = 'grabbing';
-  };
-  const move = (event) => {
-    if (!hold) {
-      if (event.pointerType === 'mouse') hover(itemAt(event));
-      return;
-    }
-    if (event.pointerId !== hold.id) return;
+    if (item < 0 && !(loose && touch)) return false;
+    hold = { x: event.clientX, y: event.clientY, from: chosen, over: items[item]?.sleeve, moved: 0, since: performance.now(), axis: touch ? new Vector2(1, 0) : pullAxis(), last: 0, speed: 0, at: performance.now(), pending: touch };
+    return true;
+  }
+  function drag(event) {
     const [dx, dy] = [event.clientX - hold.x, event.clientY - hold.y];
     hold.moved = Math.max(hold.moved, Math.hypot(dx, dy));
     if (hold.pending) {
@@ -468,52 +536,68 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     hold.last = pulled;
     hold.at = now;
     seek(hold.from + Math.round(pulled));
-  };
-  const up = (event) => {
-    if (!hold || event.pointerId !== hold.id) return;
-    const { moved, since, over, from, last, speed, at } = hold;
+  }
+  function letGo() {
+    if (!hold) return;
+    const { moved, since, over, from: began, last, speed, at } = hold;
     hold = null;
-    canvas.style.cursor = '';
     if (moved < 6 && performance.now() - since < 500) {
       if (over === chosen) onPlay?.(chosen);
       else if (over !== undefined) seek(over);
     } else if (moved >= 6) {
       // A flick runs on through a few more sleeves.
       const thrown = performance.now() - at < 60 ? speed * 0.16 : 0;
-      seek(from + Math.round(last + Math.min(Math.max(thrown, -14), 14)));
+      seek(began + Math.round(last + Math.min(Math.max(thrown, -14), 14)));
     }
     stage.invalidate();
-  };
-  function release() {
-    hold = null;
-    canvas.style.cursor = '';
   }
-  const grip = (event) => {
-    if (hold && !hold.pending && event.cancelable) event.preventDefault();
-  };
-  canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('pointerleave', leave);
-  canvas.addEventListener('touchmove', grip, { passive: false });
+  function cancel() { hold = null; }
 
   rack.finish();
-  aim();
   lay();
 
   return {
-    seek,
+    group, update, frame: frameShot,
+    show(on) {
+      group.visible = on;
+      lay();
+    },
+    seek, hint, grab, drag, letGo, cancel,
+    get grips() { return Boolean(hold && !hold.pending); },
     get chosen() { return chosen; },
-    // The record that is on the turntable is not in its sleeve.
+    get onDeck() { return onDeck; },
+    // Another record is on the turntable without anybody having seen it change.
     setOnDeck(i) {
-      if (i === onDeck) return;
+      if (going || i === onDeck) return;
       onDeck = i;
+      print(lent, i);
+      lay();
       stage.invalidate();
     },
-    scrollTo(progress) {
-      scroll = progress;
+    // The record of release `i` goes to the turntable; `done` when it lies there. It waits
+    // beside its sleeve until takeBack() has lifted off the one before. Seen from the needle the
+    // two only meet out of the picture: `close` lets them follow one another at once.
+    send(i, done, close) {
+      seek(i);
+      going = { i, t: 0, disc, cleared: false, done, lead: close ? 0.12 : HEAD_START };
       stage.invalidate();
+    },
+    takeBack() {
+      coming = { i: onDeck, t: 0, disc: lent, side: onDeck < going.i ? 1.4 : -2.4 };
+      lying = false;
+      going.cleared = true;
+    },
+    // The next record is on its way out of the sleeve: time to clear the turntable.
+    get asks() { return Boolean(going && !going.cleared && going.t > 0); },
+    get busy() { return Boolean(going || coming); },
+    // The record that has just come down goes back at once: the turntable never shows its own.
+    stay() { lying = true; },
+    // Nobody is watching any more: to the end at once.
+    finish() {
+      coming = null;
+      lying = false;
+      if (going) land();
+      lay();
     },
     async ready() {
       const order = releases.map((_, i) => i).sort((a, b) => Math.abs(a - chosen) - Math.abs(b - chosen));
@@ -521,22 +605,18 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       covers.then(() => sleeves.load(order.slice(24), stage.invalidate));
       // A slow picture server must not keep the crate away: grey sleeves fill in as they come.
       const patience = new Promise((resolve) => { window.setTimeout(resolve, 2500); });
-      await Promise.race([Promise.all([covers, sharpen(0, chosen), print(chosen)]), patience]);
-      await stage.ready();
+      await Promise.race([Promise.all([covers, sharpen(0, chosen), print(lent, onDeck), chosen !== onDeck && print(disc, chosen)]), patience]);
     },
     rack,
-    stage,
     dispose() {
       window.clearTimeout(settle);
-      canvas.removeEventListener('pointerdown', down);
-      canvas.removeEventListener('pointermove', move);
-      canvas.removeEventListener('pointerup', up);
-      canvas.removeEventListener('pointercancel', release);
-      canvas.removeEventListener('pointerleave', leave);
-      canvas.removeEventListener('touchmove', grip);
+      for (const node of [group, disc.node, lent.node]) {
+        node.removeFromParent();
+        stage.discard(node);
+      }
+      for (const art of large) art?.dispose();
       sleeves.dispose();
       blank.dispose();
-      stage.dispose();
     },
   };
 }

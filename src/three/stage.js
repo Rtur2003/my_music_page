@@ -105,6 +105,9 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
   canvas.addEventListener('webglcontextlost', lost);
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = exposure;
+  renderer.localClippingEnabled = true;
+  // Asking for the log makes the page wait for the graphics driver.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -123,11 +126,14 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
   Object.assign(sun.shadow.camera, { left: -key.reach, right: key.reach, top: key.reach, bottom: -key.reach, near: 0.5, far: 40 });
   scene.add(sun, sun.target);
 
-  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const full = Math.min(window.devicePixelRatio || 1, 2);
+  let ratio = full;
   let frame = 0;
   let last = 0;
   let visible = true;
   let slow = 0;
+  let steady = 0; // frames in a row that came in time
+  let retries = 2;
   let pace = 16; // running average of the time between frames
   let before = null; // the sharpness and pace that the last step down gave up
   let capped = false;
@@ -159,6 +165,16 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
       slow = 0;
       size();
     }
+    // A computer that was busy for a while gets its sharpness back.
+    steady = elapsed < 20 ? steady + 1 : 0;
+    if (steady > 240 && ratio < full && retries > 0) {
+      ratio = Math.min(ratio + 0.25, full);
+      before = null;
+      capped = false;
+      retries--;
+      steady = 0;
+      size();
+    }
     const more = update(Math.min(elapsed / 1000, 0.05));
     renderer.render(scene, camera);
     if (more) invalidate();
@@ -186,10 +202,22 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
   document.addEventListener('visibilitychange', sight);
   size();
 
+  // Frees what a part of the scene holds on the graphics card. The light map is shared.
+  function discard(root) {
+    root.traverse((node) => {
+      node.geometry?.dispose();
+      for (const material of [node.material].flat()) {
+        if (!material) continue;
+        for (const value of Object.values(material)) if (value?.isTexture && value !== scene.environment) value.dispose();
+        material.dispose();
+      }
+    });
+  }
+
   return {
     renderer, scene, camera, sun, invalidate,
-    // Call once the scene is complete. Nothing is drawn before its shaders are compiled:
-    // drawing earlier would make the page wait for them.
+    // Call once the scene is complete, and again when more has been added to it. Nothing is
+    // drawn before its shaders are compiled: that would make the page wait for them.
     async ready(targets = []) {
       await Promise.all([null, ...targets].map((target) => compileFor(renderer, target, scene, camera)));
       // First use of a program still costs a few milliseconds: take them one at a time.
@@ -201,6 +229,21 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
       open = true;
       invalidate();
     },
+    discard,
+    // Draws a hidden part once, one pixel of it: its shadows, pictures and shapes are then on the
+    // graphics card before anybody sees it come into view.
+    rehearse(part) {
+      if (disposed || !open) return;
+      part.visible = true;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.render(scene, camera);
+      renderer.setScissorTest(false);
+      part.visible = false;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+    },
     refreshShadows: () => { renderer.shadowMap.needsUpdate = true; },
     dispose() {
       disposed = true;
@@ -209,14 +252,7 @@ export async function createStage(canvas, { fov = 30, softboxes, key, exposure =
       watcher.disconnect();
       document.removeEventListener('visibilitychange', sight);
       canvas.removeEventListener('webglcontextlost', lost);
-      scene.traverse((node) => {
-        node.geometry?.dispose();
-        for (const material of [node.material].flat()) {
-          if (!material) continue;
-          for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
-          material.dispose();
-        }
-      });
+      discard(scene);
       scene.environment.dispose();
       renderer.dispose();
     },
