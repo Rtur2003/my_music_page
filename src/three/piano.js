@@ -97,7 +97,7 @@ function lidMirror(lid, size) {
             float turn = float(i) * 1.0472 + 0.4;
             seen += texture2D(tDiffuse, at + vec2(cos(turn), sin(turn)) * 0.0021) * 0.12;
           }
-          gl_FragColor = vec4(seen.rgb * seen.a * 0.24, 0.0);
+          gl_FragColor = vec4(seen.rgb * seen.a * 0.2, 0.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -146,13 +146,16 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
   reflect(scene, materials.brass, 1);
   reflect(scene, materials.gilt, 1);
   reflect(scene, materials.lacquer, 1);
-  reflect(scene, materials.plate, 0.62);
-  Object.assign(materials.plate, { metalness: 1, roughness: 0.34 });
-  materials.plate.color.set('#7c3d06');
+  // Bronze over cast iron, darker than the wood behind the strings. The loader has made a copy
+  // of this material for the beads.
+  model.traverse(({ material }) => {
+    if (material?.name !== 'plate') return;
+    Object.assign(reflect(scene, material, 0.75), { metalness: 1, roughness: 0.42 }).color.set('#8c6730');
+  });
   materials.ivory.color.set('#ffffff');
   materials.felt.color.set('#4d0f10');
   Object.assign(materials.spruce, { roughness: 0.6, clearcoat: 0.12 });
-  materials.spruce.color.set('#cf9447');
+  materials.spruce.color.set('#d9b583');
   materials.maple.color.set('#a5672e');
   // The case above keeps the studio's light off the lyre.
   const shaded = Object.assign(reflect(scene, materials.lacquer.clone(), 0.22), { roughness: 0.34, clearcoat: 0.3, clearcoatRoughness: 0.3 });
