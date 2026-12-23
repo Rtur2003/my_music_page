@@ -35,6 +35,11 @@
 }
 .deck[data-active] .turn { width: 58px; height: 58px; }
 
+/* Small screens have no margin for it: there it would lie on the text. */
+@media (max-width: 1000px) {
+  .deck:not([data-active]) { display: none; }
+}
+
 /* The crate, and the turntable at the foot of the page, have records of their own. */
 :global(html[data-crate]) .deck:not([data-active]),
 :global(html:has([data-deck])) .deck:not([data-active]),

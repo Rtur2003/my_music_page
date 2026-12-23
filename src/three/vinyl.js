@@ -71,11 +71,11 @@ const SURFACE = /* glsl */ `
   vec2 spot = vec2(atan(vRecord.x, vRecord.z) / ETCH_ARC + 0.5, (ETCH_OUTER - r) / (ETCH_OUTER - ETCH_INNER));
   if (uEtched > 0.0 && abs(spot.x - 0.5) < 0.5 && abs(spot.y - 0.5) < 0.5) {
     float cutHere = texture2D(uEtch, spot).r;
-    float lip = cutHere - texture2D(uEtch, spot + vec2(0.0011, -0.07)).r;
+    float lip = cutHere - texture2D(uEtch, spot + vec2(0.0009, -0.05)).r;
     groove *= 1.0 - cutHere;
     // The wall that faces the light shines, the other one is in its own shade.
     roughnessFactor = mix(roughnessFactor, 0.5, cutHere);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.13, 0.14) + vec3(0.42) * clamp(lip, 0.0, 1.0), cutHere * uEtched);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028) + vec3(0.62) * clamp(lip, 0.0, 1.0), cutHere * uEtched);
     diffuseColor.rgb += vec3(0.03) * clamp(-lip, 0.0, 1.0);
   }
 }

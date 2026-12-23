@@ -17,48 +17,49 @@
 .filters button:hover { color: var(--color-text); }
 .filters button[aria-pressed='true'] { position: relative; z-index: 1; color: var(--color-text); border-color: var(--color-text); }
 
-/* The index beside Spotify's own player. */
-.catalogBody {
+/* One group per year; the year keeps its place while its records pass. */
+.year, .popular {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-  gap: 40px clamp(40px, 6vw, 96px);
+  grid-template-columns: var(--side) minmax(0, 1fr);
   align-items: start;
-  margin-top: 10px;
 }
-.listing { grid-row: 1; grid-column: 1; min-width: 0; }
-.popular { position: sticky; top: 110px; grid-row: 1; grid-column: 2; padding-top: 18px; }
-.popular h3 { margin-bottom: 14px; font-size: 15px; }
-.popular iframe { display: block; border: 0; border-radius: 12px; background: var(--color-bg-raised); }
-.facade {
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-  padding: 20px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-raised);
+.year + .year { margin-top: 40px; border-top: 1px solid var(--color-border-strong); }
+.year h3 {
+  position: sticky;
+  top: 96px;
+  padding-top: 18px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.2vw, 34px);
+  font-weight: 700;
+  font-stretch: 106%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
-.facade p { font-size: 13px; line-height: 1.55; color: var(--color-text-muted); }
-.facade button {
+.year ul { list-style: none; }
+.collapsed [data-rest] { display: none; }
+
+.popular { margin-top: 72px; padding-top: 20px; border-top: 1px solid var(--color-border-strong); }
+.popular h3 { max-width: 16ch; padding-top: 11px; font-size: 15px; }
+.popular iframe { display: block; max-width: 640px; border: 0; border-radius: 12px; background: var(--color-bg-raised); }
+.popular p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; }
+.popular button, .popular a {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  background: var(--color-text);
-  color: var(--color-bg);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--color-text-faint);
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.3s var(--ease-out-expo);
 }
-.facade a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--color-text-muted); }
-.facade a:hover { color: var(--color-text); }
+.popular button:hover, .popular a:hover { text-decoration-color: currentColor; }
+.popular span { margin-left: auto; font-size: 13px; color: var(--color-text-muted); }
 
-.index { list-style: none; }
-.index.collapsed > li:nth-child(n + 15) { display: none; }
 .row {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 7.5rem 7rem;
+  grid-template-columns: 48px minmax(0, 1fr) 9.5rem 7rem;
   align-items: center;
   gap: 0 20px;
   width: 100%;
@@ -82,7 +83,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 48px;
-  margin-top: 30px;
+  margin: 30px 0 0 var(--side);
   padding: 0 24px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -92,13 +93,15 @@
 }
 .showAll:hover { border-color: var(--color-text); }
 
-@media (max-width: 1000px) {
-  .catalogBody { grid-template-columns: 1fr; }
-  .listing { grid-column: 1; }
-  .popular { position: static; grid-row: 2; grid-column: 1; }
-}
 @media (max-width: 700px) {
   .catalog { padding: 72px var(--gutter); }
+  .year, .popular { grid-template-columns: minmax(0, 1fr); }
+  .year h3 { position: static; padding: 22px 0 6px; }
+  .year + .year { margin-top: 24px; }
+  .popular { margin-top: 56px; }
+  .popular h3 { max-width: none; padding-top: 0; }
+  .popular span { margin-left: 0; }
+  .showAll { margin-left: 0; }
   .row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 1px 14px; }
   .thumb { grid-row: 1 / 3; }
   .rowTitle { grid-column: 2 / 4; align-self: end; }

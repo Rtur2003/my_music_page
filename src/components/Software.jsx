@@ -33,25 +33,25 @@ export default function Software() {
         {TRACKS.map((track) => {
           const repo = repos[track.repo];
           const url = projectUrl(track, repos, lang);
-          const facts = [
-            track.stack,
-            repo?.stars > 0 && (en ? `${repo.stars} ${repo.stars === 1 ? 'star' : 'stars'}` : `${repo.stars} yıldız`),
-            repo?.pushedAt && `${en ? 'updated' : 'güncellendi'} ${updated.format(new Date(repo.pushedAt))}`,
-            !url && (en ? 'code not public right now' : 'kodu şu an kapalı'),
-          ].filter(Boolean).join(' · ');
           const body = (
-            <span className={styles.body}>
+            <>
               <span className={styles.name}>{track.name}</span>
-              <span className={styles.hook}>{track[lang]}</span>
-              <span className={styles.meta}>{facts}</span>
-            </span>
+              <span className={styles.hook}>
+                {track[lang]}
+                <span className={styles.stack}>{track.stack}</span>
+              </span>
+              <span className={styles.date}>
+                {repo?.pushedAt && <><span className="sr-only">{en ? 'Updated' : 'Güncellendi:'} </span>{updated.format(new Date(repo.pushedAt))}</>}
+                {!url && <span>{en ? 'Code not public' : 'Kodu kapalı'}</span>}
+              </span>
+            </>
           );
           return (
             <li key={track.repo}>
               {url ? (
                 <a href={url} target="_blank" rel="noopener" className={styles.track}>
                   {body}
-                  <ArrowUpRight className={styles.arrow} size={22} aria-hidden="true" />
+                  <ArrowUpRight className={styles.arrow} size={18} aria-hidden="true" />
                 </a>
               ) : <div className={styles.track}>{body}</div>}
             </li>

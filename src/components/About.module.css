@@ -155,7 +155,5 @@
   .frame { padding-top: 84px; }
   .statement { max-width: 24ch; padding-top: 16px; font-size: clamp(1.35rem, 5.6vw, 1.7rem); }
   .notes { grid-template-columns: 1fr; padding: 56px var(--gutter) 64px; }
-  /* The small record keeps the corner. */
-  .play { right: calc(var(--gutter) + 60px); bottom: calc(20px + env(safe-area-inset-bottom) + var(--dock, 0px)); }
-  .play::before { right: calc(var(--gutter) * -1 - 60px); }
+  .play { bottom: calc(20px + env(safe-area-inset-bottom) + var(--dock, 0px)); }
 }

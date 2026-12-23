@@ -1,101 +1,73 @@
 .software {
-  overflow-x: clip;
-  padding: clamp(48px, 8vh, 90px) var(--gutter) clamp(110px, 16vh, 170px);
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 40px 8vw;
+  grid-template-columns: var(--side) minmax(0, 1fr);
   align-items: start;
-}
-
-.copy {
-  position: sticky;
-  top: 120px;
+  padding: clamp(48px, 7vh, 80px) var(--gutter) clamp(96px, 14vh, 150px);
+  scroll-margin-top: 40px;
 }
 
 .head { grid-column: 1 / -1; }
 
-.copy p {
-  max-width: 30ch;
-  margin-bottom: 32px;
-  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
-  font-weight: 500;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-}
+.copy { position: sticky; top: 96px; padding: 24px 32px 0 0; }
+.copy p { max-width: 24ch; margin-bottom: 20px; font-size: 17px; line-height: 1.45; }
 
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 32px;
-}
-
+.links { display: grid; justify-items: start; }
 .links a {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  border-bottom: 1px solid var(--color-border-strong);
-  transition: border-color 0.3s var(--ease-out-expo), color 0.3s var(--ease-out-expo);
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--color-text-faint);
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.3s var(--ease-out-expo);
 }
+.links a:hover { text-decoration-color: currentColor; }
 
-.links a:hover { border-color: currentColor; }
-
-/* ---- Tracklist ---- */
-.tracklist {
-  list-style: none;
-  border-top: 1px solid var(--color-border-strong);
-}
-
-.tracklist li { border-bottom: 1px solid var(--color-border-strong); }
-
+/* The same rows as the list of records: what it is called, what it does, when it last changed. */
+.tracklist { list-style: none; }
 .track {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 20px;
-  align-items: start;
-  padding: 30px 8px 30px 0;
-  transition: background-color 0.4s var(--ease-out-expo);
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr) 7rem 18px;
+  gap: 0 28px;
+  align-items: baseline;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--color-border);
+  transition: border-color 0.3s var(--ease-out-expo);
 }
-
-
-
-.body { display: grid; gap: 6px; }
+a.track:hover, a.track:focus-visible { border-color: var(--color-border-strong); }
 
 .name {
   font-family: var(--font-display);
-  font-size: clamp(26px, 2.4vw, 38px);
+  font-size: clamp(22px, 1.9vw, 28px);
   font-weight: 700;
   font-stretch: 106%;
-  line-height: 1.1;
+  line-height: 1.15;
   letter-spacing: -0.03em;
 }
-
-.hook { font-size: 17px; }
-
-.meta {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
+.hook { max-width: 46ch; font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.stack { display: block; margin-top: 4px; font-size: 13px; color: var(--color-text-muted); }
+.date { display: grid; gap: 2px; font-size: 13px; text-align: right; color: var(--color-text-muted); }
 
 .arrow {
-  margin-top: 0.5em;
+  align-self: start;
+  margin-top: 5px;
   color: var(--color-text-muted);
   transition: transform 0.35s var(--ease-out-expo), color 0.35s var(--ease-out-expo);
 }
+.track:hover .arrow { color: var(--color-text); transform: translate(3px, -3px); }
 
-a.track:hover { background-color: rgb(241 241 239 / 0.03); }
-a.track:hover .name { color: var(--color-text-muted); }
-.track:hover .arrow { color: var(--color-text); transform: translate(4px, -4px); }
-.name { transition: color 0.35s var(--ease-out-expo); }
-
-@media (max-width: 900px) {
-  .software { grid-template-columns: 1fr; gap: 32px; padding: 64px var(--gutter) 88px; }
-  .copy { position: static; }
+@media (max-width: 1000px) {
+  .track { grid-template-columns: minmax(0, 1fr) 7rem 18px; gap: 6px 20px; }
+  .hook { grid-row: 2; grid-column: 1; }
 }
-
 @media (max-width: 700px) {
-  .track { grid-template-columns: minmax(0, 1fr); padding: 24px 0; }
+  .software { grid-template-columns: minmax(0, 1fr); padding: 64px var(--gutter) 80px; }
+  .copy { position: static; padding: 24px 0 20px; }
+  .copy p { max-width: none; margin-bottom: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 0 28px; }
+  .track { grid-template-columns: minmax(0, 1fr) auto; }
+  .hook { grid-column: 1 / -1; }
   .arrow { display: none; }
-  .hook { font-size: 16px; }
 }

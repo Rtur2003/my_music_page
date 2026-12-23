@@ -43,7 +43,7 @@ export default function Contact() {
 
   return (
     <section id="contact" className={styles.contact} aria-labelledby="contact-heading">
-      {/* The turntable from the top of the page comes back here (DeckStage.jsx). */}
+      {/* The turntable from the top of the page comes back here (RoomStage.jsx). */}
       <div className={styles.deck} data-deck-slot={EMAIL} aria-hidden="true" />
       <div className="section-head">
         <h2 id="contact-heading">{t('nav.contact')}</h2>
