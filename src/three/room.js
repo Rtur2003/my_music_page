@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import * as engine from '../player/engine';
-import { createStage, smooth } from './stage';
+import { createStage } from './stage';
 import { createDeck, loadDeck } from './deck';
 import { createCrate, CRATE_AT, loadCrate } from './crate';
 import { createTable } from './table';
@@ -11,6 +11,7 @@ import { ease } from './crateMotion';
 const TABLE = -0.88; // where the feet of the turntable end
 const [CRATE_X, , CRATE_Z] = CRATE_AT;
 const GRASP = 0.17; // seconds a hand needs to take hold of the record once the arm is out of its way
+const WHOLE = 0.68; // from here on the picture holds all of the crate: time for the sleeve to go over
 const FLOWN = 0.35; // from here on, the way to the crate shows it well enough to see a record leave
 
 // The light over the turntable, and the one over the crate: a looser shadow there keeps
@@ -42,7 +43,7 @@ export async function createRoom(canvas, { onLost, ...hands }) {
       [[3, 6, 16], [16, 2.6], 3.4],
       [[-11, 3, 10], [9, 3.4], 1.6],
       [[3, -1.5, 15], [13, 3.4], 2.2], // lies in the brass and along the front board of the crate
-      [[-2, -9, 8], [15, 10], 1.5], // the lit table, seen in covers that lean forward
+      [[-2, -9, 8], [15, 10], 2], // the lit table, seen in covers that lean forward
     ],
     key: SUN.deck,
   })]);
@@ -107,7 +108,7 @@ export async function createRoom(canvas, { onLost, ...hands }) {
   function light() {
     const t = atEnd || !crate ? 0 : ease(wayShown);
     if (crate) {
-      crate.lend(deck.sleeve.there ? deck.sleeve : null, 1 - smooth(0.02, 0.8, t));
+      crate.lend(deck.sleeve.there ? deck.sleeve : null, t < WHOLE ? 1 : 0);
       const on = !atEnd && (t > 0 || (crate.group.visible && deck.sleeve.there && crate.lent < 1));
       if (crate.group.visible !== on) crate.show(on);
       deck.takeSleeve(on);

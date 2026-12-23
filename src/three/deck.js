@@ -399,6 +399,7 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
         labelMesh.material.needsUpdate = true;
         vinyl.setTracks(trackCount);
         if (!art) return;
+        sleeve.wear(0, title);
         sleeve.paint(0, art.image);
         sleeve.sharpen(0, 0, art);
         sleeve.fade(0, 1);

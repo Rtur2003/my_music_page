@@ -74,13 +74,14 @@ const VERTEX_PARS = /* glsl */ `
 attribute vec2 part;
 attribute vec2 body;
 attribute vec3 air;
-attribute float layer;
+attribute vec2 layer;
 varying vec2 vPart;
 varying vec2 vCover;
 varying vec3 vAir;
 varying float vHeight;
 varying float vThick;
 flat varying float vLayer;
+flat varying float vWear;
 `;
 const BEND = /* glsl */ `
 transformed.z = transformed.z * body.x + body.y * 4.0 * uv.y * (1.0 - uv.y);
@@ -91,7 +92,8 @@ vCover = uv;
 vAir = air;
 vHeight = position.y + air.z;
 vThick = body.x;
-vLayer = layer;
+vLayer = layer.x;
+vWear = layer.y;
 `;
 const FRAGMENT_PARS = /* glsl */ `
 varying vec2 vPart;
@@ -100,6 +102,7 @@ varying vec3 vAir;
 varying float vHeight;
 varying float vThick;
 flat varying float vLayer;
+flat varying float vWear;
 uniform sampler2DArray uCovers;
 uniform sampler2D uFirst;
 uniform sampler2D uSecond;
@@ -130,19 +133,21 @@ const COLOUR = /* glsl */ `
     // The print is a hair paler where the card is folded.
     vec2 edge = min(vCover, 1.0 - vCover) * 315.0;
     float fold = 1.0 - smoothstep(0.0, 1.1, min(edge.x, edge.y));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), fold * 0.1 * cardNoise(vCover * 60.0 + vLayer));
-    // Years in a full crate: the edge of the record rubs the ink off in a thin broken ring.
-    vec2 off = (vCover - 0.5) * 3.15;
-    float ring = exp(-pow((length(off) - 1.45) / 0.011, 2.0));
-    float worn = smoothstep(0.45, 0.9, cardNoise(off * 1.7 + vLayer * 5.3)) * smoothstep(0.4, 0.75, cardNoise(off * 22.0));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), ring * worn * 0.04);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), fold * 0.1 * cardNoise(vCover * 60.0 + vWear));
+    // Years in a full crate: the record rubs a broad, faint ring into the print, heavier on the
+    // side it leans on. No two covers are worn alike, and some hardly at all.
+    float age = cardHash(vec2(vWear, 11.0));
+    vec2 off = (vCover - 0.5) * 3.15 - (vec2(cardHash(vec2(vWear, 7.0)), cardHash(vec2(vWear, 9.0))) - 0.5) * 0.09;
+    float ring = exp(-pow((length(off) - 1.43) / 0.055, 2.0));
+    float heavy = (0.5 + 0.5 * dot(normalize(off), vec2(cos(age * 40.0), sin(age * 40.0)))) * mix(0.55, 1.0, cardNoise(off * 4.0 + vWear));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), ring * heavy * heavy * smoothstep(0.3, 1.0, age) * 0.03);
   } else if (vPart.x < 1.5) {
     diffuseColor.rgb = mix(art * 0.2, vec3(0.05), 0.7);
   } else {
     // Rubbed corners show the grey board under the print.
     // The print folds over in one quiet tone; the last row of the picture would look torn.
     vec3 tone = textureLod(uCovers, vec3(mix(vec2(0.5), at, 0.6), vLayer), 6.0).rgb;
-    float rub = smoothstep(0.6, 1.0, cardNoise(vec2(along * 9.0, vLayer * 3.7)) * 0.8 + cardNoise(vec2(along * 31.0, vLayer)) * 0.3);
+    float rub = smoothstep(0.6, 1.0, cardNoise(vec2(along * 9.0, vWear * 3.7)) * 0.8 + cardNoise(vec2(along * 31.0, vWear)) * 0.3);
     // Many edges side by side: thinner than two pixels each, they turn into one even grey.
     float clear = 1.0 - smoothstep(0.3, 0.8, fwidth(vPart.y));
     diffuseColor.rgb = mix(tone, vec3(0.5, 0.48, 0.44), 0.12 + rub * 0.22 * clear);
@@ -152,7 +157,7 @@ const COLOUR = /* glsl */ `
     if (vPart.x > 2.5) {
       // The open side: two boards, and a paper inner sleeve in the dark between them.
       float board = smoothstep(0.26, 0.32, abs(vPart.y));
-      float paper = 1.0 - smoothstep(0.03, 0.07, abs(vPart.y - 0.02 * sin(vCover.y * 9.0 + vLayer)));
+      float paper = 1.0 - smoothstep(0.03, 0.07, abs(vPart.y - 0.02 * sin(vCover.y * 9.0 + vWear)));
       diffuseColor.rgb = mix(mix(vec3(0.012), vec3(0.42, 0.41, 0.38), paper), vec3(0.34, 0.31, 0.27), board);
       cardShade *= mix(0.35, 1.0, max(board, paper * 0.8)) * mix(0.3, 1.0, smoothstep(0.0, 2.9, vHeight));
     }
@@ -160,12 +165,12 @@ const COLOUR = /* glsl */ `
 }
 `;
 const SURFACE = /* glsl */ `
-roughnessFactor = vPart.x < 0.5 ? 0.42 : 0.78;
+roughnessFactor = vPart.x < 0.5 ? 0.55 : 0.78;
 `;
 const OCCLUDE = /* glsl */ `
 #include <aomap_fragment>
 reflectedLight.indirectDiffuse *= cardShade;
-reflectedLight.indirectSpecular *= cardShade * cardShade * 0.42; // matt laminate: a sheen, not a veil over the print
+reflectedLight.indirectSpecular *= cardShade * cardShade * 0.34; // matt laminate: a sheen, not a veil over the print
 reflectedLight.directDiffuse *= mix(1.0, cardShade, 0.72);
 reflectedLight.directSpecular *= cardShade;
 `;
@@ -181,9 +186,11 @@ export function createSleeves(covers, blank, floor) {
   const geometry = sleeveGeometry();
   const body = new InstancedBufferAttribute(new Float32Array(count * 2), 2);
   const air = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  const layer = new InstancedBufferAttribute(new Float32Array(count * 2), 2);
+  covers.forEach((_, i) => layer.setX(i, i));
   geometry.setAttribute('body', body);
   geometry.setAttribute('air', air);
-  geometry.setAttribute('layer', new InstancedBufferAttribute(Float32Array.from(covers, (_, i) => i), 1));
+  geometry.setAttribute('layer', layer);
 
   const pixels = new Uint8Array(COVER * COVER * 4 * count);
   for (let i = 0; i < pixels.length; i += 4) pixels.set([38, 38, 40, 255], i);
@@ -253,6 +260,11 @@ export function createSleeves(covers, blank, floor) {
     },
     commit() {
       mesh.instanceMatrix.needsUpdate = body.needsUpdate = air.needsUpdate = true;
+    },
+    // Wear goes by the title: a sleeve looks the same behind the deck and in the crate.
+    wear(i, title) {
+      layer.setY(i, [...title].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 97, 7));
+      layer.needsUpdate = true;
     },
     // Full-size covers for the two sleeves that can be seen whole.
     sharpen(slot, i, texture) {

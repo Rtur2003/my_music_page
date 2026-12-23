@@ -22,21 +22,29 @@ const LOOK = 0.62; // how far the record of the chosen sleeve looks out
 const CLEAR = 3.16; // where it has left its sleeve
 const TRIP = [1.2, 1]; // seconds from the sleeve to the turntable: the first time, and after that
 const RETURN = 1.2; // seconds from the turntable back into the crate
-const HEAD_START = 0.5; // seconds by which the old record clears the turntable, so that the two never touch
+const HEAD_START = 0.62; // seconds by which the old record clears the turntable, so that the two never touch
+const CROSSING = 1.15; // seconds in which the sleeve on show changes between deck and crate
+const GATE = 3.35; // how far beside its place it comes in
 const SLIDING = 0.42; // share of a trip in which the record leaves its sleeve
 const UPRIGHT = 1.6; // turn of the studio in which upright lacquer looks black
 
+const part = (t, a, b) => Math.min(Math.max((t - a) / (b - a), 0), 1);
+// The upper edge of the side boards, which drop towards the front in one curve.
+const board = (z) => 2.68 - 0.98 * ease(part(z, -0.78, 0.98));
+// From beside the crate to over its place: on at the speed of the flight, and to a halt.
+const inward = (t) => GATE * (1 - ease(t) - 0.6 * t * (1 - t) ** 2);
+
 // Where the crate stands: on the same surface as the deck, in front of it to the left.
-export const CRATE_AT = [-5.8, -0.88, 3];
+export const CRATE_AT = [-6, -0.88, 3];
 // Camera, seen from the crate. Wide windows show crate and deck side by side. Upright ones have
 // room for one: they turn to the deck (`aside`) while it matters, and keep the lower third for
 // the caption, so the picture moves up by `lift`. Phones on their side: `low`.
 const SHOTS = {
-  wide: { eye: [-3.92, 10.6, 17.4], target: [-0.07, 1.95, 0], fov: 28 },
+  wide: { eye: [-3.8, 10.6, 17.4], target: [0.05, 1.95, 0], fov: 28.3 },
   low: { eye: [-4.8, 10.6, 17.4], target: [-1.1, 1.95, 0], fov: 36, lift: 0.04 },
   tall: {
     eye: [-3.18, 10.56, 17.33], target: [0.24, 2.6, 0], fov: 42.4, lift: 0.18,
-    aside: { eye: [0.1, 12.9, 21.4], target: [4.3, 2.2, -1] },
+    aside: { eye: [-0.1, 13.9, 23.3], target: [3.95, 2.2, -1] },
   },
 };
 
@@ -175,6 +183,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     ctx.fillRect(0, 0, 2, 2);
   });
   const sleeves = createSleeves(releases.map((entry) => cover(entry, false)), blank, CRATE_AT[1]);
+  releases.forEach((entry, i) => sleeves.wear(i, entry.title));
   group.add(sleeves.mesh);
 
   // Two records are enough: one is in or beside its sleeve while the other lies on the deck.
@@ -269,20 +278,21 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     stage.refreshShadows();
   }
 
-  // From behind the deck: up, across in front of it, and down into its place from above.
+  // From behind the deck: up and round its corner to a place beside the crate, in over the side
+  // board, no higher than it has to be, and down.
   function comeOver(slot, body) {
     const way = 1 - away;
-    const fall = ease(Math.max((way - 0.74) / 0.26, 0));
-    const lift = ease(Math.min(way / 0.8, 1));
-    const height = SIDE * 1.04 * (1 - fall);
-    slot.multiply(place.makeTranslation(0, height, 0));
-    if (lift < 1) {
+    const flight = Math.min(way / 0.55, 1);
+    const { elements } = slot;
+    const height = Math.max((board(elements[14]) + 0.1 - elements[13]) / elements[5], 0) * (1 - ease(part(way, 0.8, 1)));
+    slot.multiply(place.makeTranslation(inward(part(way, 0.55, 0.83)), height, 0));
+    if (flight < 1) {
+      above.set(1.2, 0.2, 0).applyMatrix4(slot);
       slot.decompose(end, turned, spot);
       host.stand.decompose(from, level, spot);
       from.sub(group.position);
-      over.copy(from).add(spot.set(-0.3, 2.5, 0));
-      above.copy(end).add(spot.set(2.2, 0.3, -1.6));
-      slot.compose(arc(from, over, above, end, lift), level.slerp(turned, lift), one);
+      over.copy(from).add(spot.set(-2.2, 2.3, 0.3));
+      slot.compose(arc(from, over, above, end, flight * flight * (2 - flight)), level.slerp(turned, ease(flight)), one);
     }
     const alone = Math.min(away * 4, 1);
     body.thick += (host.thick - body.thick) * alone;
@@ -296,7 +306,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     const goal = host && out === item ? share : 0;
     const before = away;
     if (!group.visible || still) away = goal;
-    else away += Math.sign(goal - away) * Math.min(Math.abs(goal - away), dt / 0.45);
+    else away += Math.sign(goal - away) * Math.min(Math.abs(goal - away), dt / CROSSING);
     if (away === 0) out = item;
     return away !== before || away !== goal;
   }
@@ -376,24 +386,37 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     if (coming) {
       const { matrix } = coming.disc.node;
       const sleeve = place2.multiplyMatrices(group.matrixWorld, frames[itemOf[coming.i]]);
-      const fall = Math.min(Math.max((coming.t - 0.62) / 0.38, 0), 1);
-      const lift = ease(Math.min(coming.t / 0.7, 1));
-      const height = SIDE * (1 - fall ** 1.6);
-      inSleeve(matrix, sleeve, beside(SIDE / 2 + RADIUS - height), height);
+      const { t, behind } = coming;
+      let [aside, height, lift] = [0, 0, 1];
+      if (behind) {
+        // The chosen cover hides its sleeve: in from the side, as low as the board allows.
+        const { elements } = frames[itemOf[coming.i]];
+        height = ((board(elements[14]) + 0.08 + RADIUS - elements[13]) / elements[5] - SIDE / 2) * (1 - ease(part(t, 0.8, 1)));
+        aside = inward(part(t, 0.52, 0.82));
+        lift = part(t, 0, 0.52);
+        lift *= lift * (2 - lift);
+      } else {
+        height = SIDE * (1 - part(t, 0.62, 0.98) ** 1.4);
+        aside = beside(SIDE / 2 + RADIUS - height);
+        lift = ease(part(t, 0, 0.7));
+      }
+      inSleeve(matrix, sleeve, aside, height);
       // A heavy disc: it comes off flat, and swings upright on the way.
-      const free = ease(Math.max((lift - 0.08) / 0.92, 0));
+      const free = ease(part(lift, 0.08, 1));
       if (lift < 1) {
         matrix.decompose(above, turned, spot);
         onPlatter();
         from.copy(end);
         over.copy(end).add(spot.set(-0.2, 1.15, 0));
-        spot.copy(above).add(end.set(1.9, 0, coming.side));
+        spot.copy(above).add(behind ? end.set(1.2, 0, 0) : end.set(1.9, -0.5, 1.4));
         matrix.compose(arc(from, over, spot, above, lift), level.slerp(turned, free), one);
       }
-      pose(coming.disc, sleeve, fall > 0 ? SIDE / 2 - height : -9, 1 - free, true);
+      pose(coming.disc, sleeve, !behind && t > 0.62 ? SIDE / 2 - height : -9, 1 - free, true);
     }
   }
 
+  // The chosen sleeve stays while its record leaves it, or while it hides one going in.
+  const occupied = () => going?.t < SLIDING || Boolean(coming?.behind);
   function moveRecord(dt) {
     let moving = false;
     if (going) {
@@ -415,7 +438,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
       parted += Math.sign(room - parted) * Math.min(dt / (room ? 0.4 : 0.6), Math.abs(room - parted));
       moving = true;
     }
-    if (queued !== null && !(going?.t < SLIDING)) {
+    if (queued !== null && !occupied()) {
       const next = queued;
       queued = null;
       turnTo(next);
@@ -499,7 +522,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
       const middle = (h) => (h + HEAD - CAPTION) / h / 2;
       const back = free(TALL) / Math.max(free(height), 0.24);
       shot.lift += middle(TALL) - middle(height) - 0.05 * (1 - 1 / back);
-      fit *= back;
+      fit *= Math.max(back * (1 - 0.15 * aside), 1); // from there both fit in sooner
     }
     eye.sub(target).multiplyScalar(fit).add(target);
     eye.add(group.position);
@@ -542,7 +565,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
   function seek(i, { quiet = false, now = false } = {}) {
     const next = Math.min(Math.max(i, 0), releases.length - 1);
     if (next === (queued ?? chosen)) return;
-    if (going?.t < SLIDING) queued = next;
+    if (occupied()) queued = next;
     else turnTo(next);
     if (still || now) rack.finish();
     if (now) slide = 0;
@@ -682,7 +705,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
       stage.invalidate();
     },
     takeBack() {
-      coming = { i: onDeck, t: 0, disc: lent, side: onDeck < going.i ? 1.4 : -2.4 };
+      coming = { i: onDeck, t: 0, disc: lent, behind: onDeck > going.i };
       home = itemOf[onDeck];
       parted = 0;
       lying = false;

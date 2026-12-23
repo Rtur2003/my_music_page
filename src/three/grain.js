@@ -40,7 +40,9 @@ const ply = (depth, along, up) => /* glsl */ `
     float clear = 1.0 - smoothstep(0.5, 1.15, fwidth(layer));
     float turned = mod(floor(layer), 2.0);
     float glue = smoothstep(0.36, 0.5, abs(fract(layer) - 0.5));
-    float pores = cloud(cut * vec2(150.0, 150.0) + floor(layer) * 9.0);
+    // Finer than a pixel, the pores would line up into a pattern.
+    float fine = 1.0 - smoothstep(0.3, 0.9, max(fwidth(cut.x), fwidth(cut.y)) * 150.0);
+    float pores = mix(0.5, cloud(mat2(0.8, -0.6, 0.6, 0.8) * cut * 150.0 + floor(layer) * 9.0), fine);
     float streaks = cloud(cut * vec2(9.0, 9.0) + floor(layer) * 5.0);
     float shade = mix(1.12 + (streaks - 0.5) * 0.16, 0.7 + (pores - 0.5) * 0.4, turned) * (1.0 - glue * 0.38);
     diffuseColor.rgb *= mix(0.88, shade, clear) * (0.9 + cloud(cut * 2.3) * 0.2) * joint(vGrain, 1.0);
@@ -56,11 +58,12 @@ const SURFACES = {
     float rings = cloud(vec2(board.x * 130.0 + cloud(board * 3.0) * 5.0, board.y * 1.5));
     float broad = cloud(vec2(board.x * 26.0, board.y * 0.7));
     diffuseColor.rgb *= 0.86 + speck(vec2(plank, 3.0)) * 0.14 + (broad - 0.5) * 0.2 + (rings - 0.5) * 0.34 * seen;`,
-  // Bronzed cast iron: a faint orange peel under the lacquer.
+  // Bronzed cast iron: a faint orange peel under the lacquer, on the sides of its ribs as well.
   plate: /* glsl */ `
-    float peel = cloud(vGrain.xz * 90.0) * 0.5 + cloud(vGrain.xz * 210.0) * 0.5;
-    float close = 1.0 - smoothstep(0.4, 1.2, fwidth(vGrain.x) * 210.0);
-    roughnessFactor += (peel - 0.5) * 0.22 * close + (cloud(vGrain.xz * 3.0) - 0.5) * 0.08;
+    vec2 skin = abs(vFacing.y) > 0.5 ? vGrain.xz : vec2(abs(vFacing.x) > abs(vFacing.z) ? vGrain.z : vGrain.x, vGrain.y);
+    float peel = cloud(skin * 90.0) * 0.5 + cloud(skin * 210.0) * 0.5;
+    float close = 1.0 - smoothstep(0.4, 1.2, max(fwidth(vGrain.x), fwidth(vGrain.z)) * 210.0);
+    roughnessFactor += (peel - 0.5) * 0.22 * close + (cloud(skin * 3.0) - 0.5) * 0.08;
     diffuseColor.rgb *= 0.95 + peel * 0.1 * close;`,
   // Birch veneer under black stain: the figure runs lengthwise and stays a shade browner.
   stain: /* glsl */ `
