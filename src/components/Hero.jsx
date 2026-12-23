@@ -69,7 +69,8 @@ export default function Hero() {
           },
         };
         gsap.timeline({ scrollTrigger, defaults: { ease: 'none' } })
-          .to(`.${styles.title}`, { yPercent: -26, autoAlpha: 0, duration: 0.42 }, 0.06)
+          // Opacity alone: the page's only h1 must stay there for screen readers.
+          .to(`.${styles.title}`, { yPercent: -26, opacity: 0, duration: 0.42 }, 0.06)
           .to([`.${styles.bottomline}`, `.${styles.topline}`], { autoAlpha: 0, y: -24, duration: 0.26 }, 0.04)
           .fromTo(`.${styles.record}`, { rotation: 0 }, { rotation: 95, duration: 1 }, 0)
           .fromTo(`.${styles.cue}`, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.22 }, 0.62)

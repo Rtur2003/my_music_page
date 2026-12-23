@@ -12,6 +12,8 @@ uniform float uLive;
 uniform float uLamp;
 uniform sampler2D uBands;
 uniform vec3 uAxis;
+uniform sampler2D uEtch;
+uniform float uEtched;
 float groove = 0.0;
 float cutting = 0.5;
 vec3 radial = vec3(0.0);
@@ -50,6 +52,17 @@ const SURFACE = /* glsl */ `
     + mix(0.5, wander(r * 900.0), 1.0 - smoothstep(0.35, 1.0, across * 900.0)) * 0.2;
   roughnessFactor = mix(0.16, 0.27 + cutting * 0.16, groove);
   diffuseColor.rgb *= mix(1.0, 0.75 + cutting * 0.6, groove);
+  // Scratched by hand into the smooth ring beside the label, readable from the front.
+  vec2 spot = vec2(atan(vRecord.x, vRecord.z) / ETCH_ARC + 0.5, (ETCH_OUTER - r) / (ETCH_OUTER - ETCH_INNER));
+  if (uEtched > 0.0 && abs(spot.x - 0.5) < 0.5 && abs(spot.y - 0.5) < 0.5) {
+    float cutHere = texture2D(uEtch, spot).r;
+    float lip = cutHere - texture2D(uEtch, spot + vec2(0.0011, -0.07)).r;
+    groove *= 1.0 - cutHere;
+    // The wall that faces the light shines, the other one is in its own shade.
+    roughnessFactor = mix(roughnessFactor, 0.5, cutHere);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.13, 0.14) + vec3(0.42) * clamp(lip, 0.0, 1.0), cutHere * uEtched);
+    diffuseColor.rgb += vec3(0.03) * clamp(-lip, 0.0, 1.0);
+  }
 }
 `;
 
@@ -75,6 +88,14 @@ if (uLive > 0.001) {
 }
 `;
 
+// Where the etching lies: radii in scene units, and the arc it may fill.
+export const ETCH = { inner: 0.545, outer: 0.607, arc: 1.75 };
+const DEFINES = `
+#define ETCH_INNER ${ETCH.inner}
+#define ETCH_OUTER ${ETCH.outer}
+#define ETCH_ARC ${ETCH.arc}
+`;
+
 export function vinylMaterial(meshMatrix) {
   const bands = new DataTexture(new Float32Array(34), 34, 1, RedFormat, FloatType);
   bands.minFilter = bands.magFilter = NearestFilter;
@@ -86,6 +107,8 @@ export function vinylMaterial(meshMatrix) {
     uBands: { value: bands },
     uAxis: { value: new Vector3(0, 1, 0) },
     uCentre: { value: new Vector3() },
+    uEtch: { value: null },
+    uEtched: { value: 0 },
   };
   const material = new MeshStandardMaterial({ name: 'vinyl', color: '#0a0a0c', roughness: 0.3 });
   material.onBeforeCompile = (shader) => {
@@ -94,7 +117,7 @@ export function vinylMaterial(meshMatrix) {
       .replace('#include <common>', `#include <common>\nuniform mat4 uRecord;\nuniform vec3 uCentre;\nvarying vec3 vRecord;\nvarying vec3 vFromSpindle;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRecord = (uRecord * vec4(position, 1.0)).xyz;\nvFromSpindle = (modelMatrix * vec4(position, 1.0)).xyz - uCentre;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <envmap_physical_pars_fragment>', `#include <envmap_physical_pars_fragment>\n${PARS}`)
+      .replace('#include <envmap_physical_pars_fragment>', `#include <envmap_physical_pars_fragment>\n${DEFINES}${PARS}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SURFACE}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance = grooveRadiance(geometryViewDir, geometryNormal, material.roughness);');
@@ -105,6 +128,10 @@ export function vinylMaterial(meshMatrix) {
     setPlace: (matrix) => {
       uniforms.uCentre.value.setFromMatrixPosition(matrix);
       uniforms.uAxis.value.setFromMatrixColumn(matrix, 1).normalize();
+    },
+    setEtch: (texture) => {
+      uniforms.uEtch.value = texture;
+      uniforms.uEtched.value = 1;
     },
     setLamp: (strength) => { uniforms.uLamp.value = strength; },
     setTracks: (count) => { uniforms.uTracks.value = Math.min(Math.max(count || 1, 1), 24); },

@@ -6,8 +6,8 @@ import * as engine from '../player/engine';
 import modelUrl from './models/turntable.glb.gz?url';
 import shadeUrl from './models/turntable-ao.webp?url';
 import { catalogue, createStage, lightPool, loadModel, reflect, shade, smooth } from './stage';
-import { coverTexture, labelTexture, shadeTexture } from './artwork';
-import { vinylMaterial } from './vinyl';
+import { coverTexture, etchTexture, labelTexture, shadeTexture } from './artwork';
+import { ETCH, vinylMaterial } from './vinyl';
 import {
   bearing, cue, distanceToArm, overRecord, OUTER, PLAY_SPEED, progressForYaw, radiusForYaw, REST_YAW, spin, yawForProgress, yawForRadius, yawTowards,
 } from './deckMotion';
@@ -17,6 +17,8 @@ const RINGS = 34;
 const SLEEVE_AT = 0.84;
 const FADER = { x: 241.5, y: -72.5, reach: 48 };
 const LEAD_IN = yawForRadius(OUTER + 1);
+const RUN_OUT = yawForRadius(57);
+const READABLE = 58; // degrees the record is turned at the end, so the etching clears the arm
 const GRAB = 150; // a finger that rests this long means the deck, not the page
 
 // Camera: [eye, target, field of view] per moment. One hundred millimetres is one unit.
@@ -24,10 +26,12 @@ const SHOTS = {
   wide: {
     rest: [[-1.13, 7.3, 9.28], [-1.86, 0.4, -0.66], 31.5],
     near: [[-1.95, 1.18, 3.98], [-0.74, -0.22, 0], 28.4],
+    end: [[-1.9, 1.9, 1.66], [-0.26, 0.1, -0.34], 28.5],
   },
   tall: {
     rest: [[0.24, 11.5, 13.8], [0.5, 0.1, -0.2], 30],
     near: [[-1.4, 2.5, 5.7], [-0.44, -0.6, 0], 27.5],
+    end: [[-2.05, 3.1, 2.1], [0.12, 0.1, -0.12], 27],
   },
 };
 
@@ -112,6 +116,8 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   let hold = null; // { kind: 'record' | 'arm' | 'fader' | 'press', ... }
   let hover = null;
   let parked = false;
+  let atEnd = false; // the closing view: the record has played out
+  let raised = false; // its needle is lifted off
   const held = (kind) => hold?.kind === kind && !hold.pending;
 
   // The motor keeps running while nobody watches: no spin-up on return, no bend in the music.
@@ -156,6 +162,8 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       position = { yaw: before.yaw + (hold.yaw - before.yaw) * Math.min(1, dt * 18), lift: Math.min(1, before.lift + dt * 6) };
     } else if (loaded && !ended && !parked) {
       position = cue(before, yawForProgress(time / duration), true, dt);
+    } else if (atEnd && !parked) {
+      position = cue(before, RUN_OUT, !raised, dt);
     } else {
       const reach = smooth(0.12, 0.62, scrollShown);
       position = cue(before, REST_YAW + (LEAD_IN - REST_YAW) * reach, reach < 0.02, dt);
@@ -202,7 +210,17 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     // Upright screens have no room beside the title for the sleeve.
     sleeve.visible = camera.aspect > 0.95;
     scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
-    const { rest, near } = camera.aspect > 0.95 ? SHOTS.wide : SHOTS.tall;
+    const { rest, near, end } = camera.aspect > 0.95 ? SHOTS.wide : SHOTS.tall;
+    if (atEnd) {
+      const [eye, target, fov] = end;
+      camera.position.fromArray(eye);
+      camera.lookAt(look.target.fromArray(target));
+      if (camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      return;
+    }
     const t = still ? 0 : smooth(0.05, 0.92, scrollShown);
     // Up close the title stands in the caption: the sleeve sinks until its own is out of view.
     sleeve.position.y = SLEEVE_AT - t * 0.62;
@@ -340,6 +358,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   const unsubscribe = engine.subscribe(stage.invalidate);
 
   let shown = 0;
+  let etched = false;
   return {
     // Label, sleeve and track bands of the release on the deck.
     async show({ title, year, kind, tracks, trackCount, cover: src }) {
@@ -360,6 +379,25 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       }
       vinyl.setTracks(trackCount);
       stage.refreshShadows();
+      stage.invalidate();
+    },
+    // The same deck at the foot of the page: needle in the run-out, `line` etched beside the label.
+    async setEnd(on, line) {
+      atEnd = on;
+      raised = false;
+      if (on && line && !etched) {
+        etched = true;
+        vinyl.setEtch(await etchTexture(line, ETCH));
+      }
+      if (!engine.status().loaded) {
+        position = { yaw: on ? RUN_OUT : REST_YAW, lift: 0 };
+        recordAngle = platterAngle = on ? READABLE : 0;
+      }
+      stage.refreshShadows();
+      stage.invalidate();
+    },
+    raise(up) {
+      raised = up;
       stage.invalidate();
     },
     scrollTo(progress) {
