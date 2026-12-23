@@ -19,14 +19,6 @@ export const TRACKS = [
     en: 'An open-source server that lets AI assistants work in FL Studio: set plugins in dB and Hz, compose, and master to a LUFS target.',
   },
   {
-    name: 'ARTEMIS',
-    repo: 'Rtur2003/artemis',
-    url: 'https://github.com/Rtur2003/artemis',
-    stack: 'Android · LLM agents',
-    tr: 'Doğal dilde yazılan talimatları Android otomasyonuna çeviren ajan; AndroidWorld kıyaslamasında %99’un üzerinde başarı.',
-    en: 'An agent that turns plain-language instructions into Android automation; above 99% on the AndroidWorld benchmark.',
-  },
-  {
     name: 'AuraSynth',
     repo: 'Rtur2003/Music_With_MY_Hand',
     url: 'https://github.com/Rtur2003/Music_With_MY_Hand',
