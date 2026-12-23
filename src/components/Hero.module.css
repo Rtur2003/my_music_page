@@ -72,7 +72,7 @@
 .listen, .explore { display: inline-flex; align-items: center; gap: 18px; min-height: 48px; font-size: 14px; }
 .listen { gap: 10px; min-width: 0; max-width: min(100%, 52ch); background: var(--color-text); color: var(--color-bg); border-radius: var(--radius-sm); padding: 12px 24px 12px 20px; white-space: nowrap; font-weight: 600; transition: transform 0.4s var(--ease-out-expo), background-color 0.3s ease; }
 .listen:hover { background: #ffffff; transform: translateY(-2px); }
-.listenKicker { flex: none; font-size: 12px; font-weight: 500; color: rgb(11 11 12 / 0.6); }
+.listenKicker { flex: none; font-size: 12px; font-weight: 500; color: rgb(11 11 12 / 0.74); }
 /* Release titles come from the live catalog: any length must fit one line. */
 .listenTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .listen svg { flex: none; }

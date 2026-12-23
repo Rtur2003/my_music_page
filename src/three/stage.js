@@ -69,6 +69,13 @@ async function studioLight(renderer, boxes) {
   return target.texture;
 }
 
+// three.js reads a material's own reflection strength only when it holds the map itself.
+export const reflect = (scene, material, envMapIntensity) => Object.assign(material, {
+  envMap: scene.environment,
+  envMapIntensity,
+  envMapRotation: scene.environmentRotation,
+});
+
 export async function loadModel(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`model ${response.status}`);

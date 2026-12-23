@@ -124,7 +124,7 @@ for f in label.faces:
     for loop in f.loops:
         loop[uv].uv = (0.5 + loop.vert.co.x / 100, 0.5 + loop.vert.co.y / 100)
 k.add('label', label, M['label'], record)
-k.add('spindle', k.lathe(k.soft([(4.6, 17), (4.6, 21.4), (3.55, 22.2), (3.55, 31.4), (2.2, 33.6), (0, 34.0)], 0.7), 40), M['chrome'], platter)
+k.add('spindle', k.lathe(k.soft([(4.6, 17), (4.6, 21.4), (3.55, 22.2), (3.55, 28.9), (2.2, 31.1), (0, 31.5)], 0.7), 40), M['chrome'], platter)
 
 # ---- Controls ------------------------------------------------------------------
 k.add('startButton', k.slab(shift(k.rrect(42.4, 35.4, 1.6, seg=4), (0, 0)), -2, 3.0, 0.9), M['alu'], deck, (*START, 0), sharp=30, weighted=True)
@@ -155,15 +155,17 @@ lamp = k.group('lamp', deck, (*LAMP, 0))
 k.add('lampSleeve', k.lathe(k.soft([(0, -4.8), (7.2, -4.8), (7.2, 1.0), (6.2, 1.6), (6.2, 33.2), (5.4, 34), (3.4, 34), (3.2, 32.8), (0, 32.8)], 0.4), 56), M['alu'], lamp)
 # The head looks at the lead-in groove: a lit slot round the sleeve and a hooded lens in its middle.
 lamp_head = k.group('lampHead', lamp, (0, 0, 28.6), (0, 0, math.degrees(math.atan2(-116 - LAMP[1], 86 - LAMP[0]))))
-slot = k.lathe(k.soft([(5.4, -2.3), (6.32, -2.3), (6.32, 2.3), (5.4, 2.3), (5.4, -2.3)], 0.25), 48, arc=230)
+slot = k.lathe(k.soft([(5.4, -3.1), (6.32, -3.1), (6.32, 2.7), (5.4, 2.7), (5.4, -3.1)], 0.25), 48, arc=230)
 k.add('lampSlot', k.turn(slot, 'Z', -115), M['lamp'], lamp_head, sharp=30)
-for z in (-2.7, 2.7):
+for z in (-3.5, 3.1):
     k.add(f'lampBand{z}', k.lathe(k.soft([(5.4, z - 0.5), (6.5, z - 0.5), (6.5, z + 0.5), (5.4, z + 0.5), (5.4, z - 0.5)], 0.2), 48), M['satin'], lamp_head)
 hood = k.lathe(k.soft([(1.9, 5.0), (2.9, 5.0), (2.9, 9.4), (2.3, 9.4), (1.9, 7.6), (1.9, 5.0)], 0.2), 32)
 k.add('lampHood', k.turn(hood, 'Y', 90), M['black'], lamp_head, sharp=30)
 bulb = k.lathe([(0, 5.0), (1.9, 5.0), (1.9, 6.9), (1.3, 7.7), (0, 8.1)], 24)
 k.add('lampBulb', k.turn(bulb, 'Y', 90), M['lamp'], lamp_head)
 
+k.add('lampButton', k.lathe(k.soft([(0, -0.4), (3.3, -0.4), (3.3, 1.5), (2.8, 2.0), (0, 1.8)], 0.3), 40), M['satin'], deck, (LAMP[0] + 15.5, LAMP[1] - 5, 0))
+k.add('lampButtonRing', k.lathe(k.soft([(3.7, -0.4), (4.9, -0.4), (4.9, 0.35), (3.7, 0.35), (3.7, -0.4)], 0.15), 40), M['black'], deck, (LAMP[0] + 15.5, LAMP[1] - 5, 0))
 k.add('resetButton', k.lathe(k.soft([(0, -1.5), (4.9, -1.5), (4.9, 1.3), (4.2, 1.8), (0, 1.5)], 0.35), 48), M['alu'], deck, (*RESET, 0))
 k.text('resetText', 'RESET', 1.25, M['inkDark'], deck, (RESET[0], RESET[1] - 9, 0.03), spacing=1.1)
 

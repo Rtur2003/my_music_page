@@ -5,7 +5,7 @@ import {
 import * as engine from '../player/engine';
 import modelUrl from './models/turntable.glb.gz?url';
 import shadeUrl from './models/turntable-ao.webp?url';
-import { catalogue, createStage, lightPool, loadModel, shade, smooth } from './stage';
+import { catalogue, createStage, lightPool, loadModel, reflect, shade, smooth } from './stage';
 import { coverTexture, labelTexture, shadeTexture } from './artwork';
 import { vinylMaterial } from './vinyl';
 import {
@@ -23,7 +23,7 @@ const GRAB = 150; // a finger that rests this long means the deck, not the page
 const SHOTS = {
   wide: {
     rest: [[-1.13, 7.3, 9.28], [-1.86, 0.4, -0.66], 31.5],
-    near: [[-1.95, 1.16, 3.95], [-0.74, -0.27, 0], 26.5],
+    near: [[-1.95, 1.18, 3.98], [-0.74, -0.22, 0], 28.4],
   },
   tall: {
     rest: [[0.24, 11.5, 13.8], [0.5, 0.1, -0.2], 30],
@@ -56,18 +56,21 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       [[-12, 5, 6], [2.4, 8], 2.6, '#e8f0ff'],
       [[1, 14, 3], [15, 9], 2.3],
       [[3, 6, 16], [16, 2.6], 3.4],
+      [[-11, 3, 10], [9, 3.4], 1.6], // runs along the tonearm in the close-up
     ],
     key: { at: [-5, 9, -4.5], power: 2.2, reach: 5.2 },
   });
   const { scene, camera } = stage;
   // Contact shading baked from above (models/turntable.py), on the parts that lie flat.
   shade(model, contact, { left: -1.8, right: 2.73, near: 1.77, far: -1.76 }, ['plinth', 'black', 'alu']);
-  scene.add(model);
-
-  scene.add(lightPool({
+  reflect(scene, materials.chrome, 2);
+  const floor = lightPool({
     radius: 6.2, color: '#141417', at: [0.4, -1.32, -0.3], softness: 13,
     draw: (ctx) => ctx.fillRect(-2.06, -1.32, 4.45, 3.44),
-  }));
+  });
+  // Its shade is painted; the sun's own shadow of the deck would draw a hard box beside it.
+  floor.receiveShadow = false;
+  scene.add(model, floor);
 
   const card = new MeshStandardMaterial({ color: '#17151b', roughness: 0.7 });
   const cover = new MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.42 });

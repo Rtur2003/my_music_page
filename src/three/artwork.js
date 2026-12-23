@@ -60,11 +60,12 @@ export async function labelTexture({ title, year, kind, tracks }) {
   ctx.globalAlpha = 1;
 
   if (mark) {
-    const height = 210;
+    const height = 196;
     const width = (height * mark.width) / mark.height;
-    ctx.drawImage(mark, -width / 2, -418, width, height);
+    // High on the label, so the spindle does not stand in front of it.
+    ctx.drawImage(mark, -width / 2, -462, width, height);
   }
-  ctx.font = '700 34px Archivo, sans-serif';
+  ctx.font = '700 40px Archivo, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('33⅓', -436, -30);
   ctx.fillText('RPM', -436, 14);

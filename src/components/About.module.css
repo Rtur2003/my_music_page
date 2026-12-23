@@ -74,13 +74,14 @@
 .play strong { color: var(--color-text); font-weight: 600; }
 .byTouch { display: none; }
 /* Small screens show part of the keyboard (see `small` in three/piano.js). */
-.octaves { display: none; gap: 8px; }
+.octaves { display: none; align-items: center; gap: 4px; }
+.octaves output { min-width: 4ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .octaves button {
   display: grid;
   place-items: center;
   width: 52px;
   height: 44px;
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid rgb(241 241 239 / .45);
   border-radius: var(--radius-sm);
   background: rgb(11 11 12 / .6);
   transition: opacity .3s ease;

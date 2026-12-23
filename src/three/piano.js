@@ -8,7 +8,7 @@ import shadeUrl from './models/piano-ao.webp?url';
 import { shadeTexture } from './artwork';
 import { isBlack, keyAt } from './keyboard';
 import { grain } from './grain';
-import { catalogue, createStage, lightPool, loadModel, shade, smooth } from './stage';
+import { catalogue, createStage, lightPool, loadModel, reflect, shade, smooth } from './stage';
 
 const SCALE = 0.25; // one unit is 400 mm of piano
 const TRAVEL = 0.043; // a pressed key turns 2.5 degrees about its balance point
@@ -24,8 +24,8 @@ const PATHS = {
   },
   tall: {
     fov: [40.5, 28],
-    eye: [[13.4, 7, 9.2], [9.2, 8, 3.8], [3, 6.6, 3], [0, 4.28, 1.02]],
-    target: [[-0.3, 3.95, -2.25], [0, 2.6, -2.4], [0, 2.2, -1.2], [0, 1.72, -0.36]],
+    eye: [[13.4, 7, 9.2], [9.2, 8, 3.8], [3, 6.6, 3], [0, 4.5, 0.42]],
+    target: [[-0.3, 3.95, -2.25], [0, 2.6, -2.4], [0, 2.2, -1.2], [0, 1.72, -0.33]],
   },
 };
 for (const path of Object.values(PATHS)) {
@@ -127,38 +127,35 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
     onLost,
     update,
     softboxes: [
-      [[-6, 12, -8], [15, 2.6], 8.5],
+      [[-6, 12, -8], [15, 2.6], 8.5, '#fff3e2'],
       [[13, 9, 2], [3, 10], 4, '#fff1df'],
       [[2, 15, 5], [14, 3], 2.4],
       [[-13, 6, 8], [3, 9], 2.2, '#e4edff'],
       [[10.1, 4.6, 13.6], [30, 1.6], 2.6], // faces the fallboard once the studio has turned
       [[-9, 6, -15], [16, 1.4], 7, '#e4edff'],
+      // Broad and faint, low down: they only draw the curve of the case and the legs.
+      [[17, 1.6, -3], [12, 7], 0.42, '#eef2ff'],
+      [[10.1, 0.4, 13.6], [22, 4], 0.34],
     ],
     key: { at: [4.5, 11, 4], power: 1.9, reach: 6.4 },
   });
   const { scene, camera, sun } = stage;
   sun.target.position.set(0, 1.6, -3.2);
 
-  scene.add(model, lightPool({ radius: 10, color: '#18181b', at: [0, 0, -3], softness: 14, draw: footprint }));
-  // A material's own reflection strength only counts when it holds the map itself.
-  const reflect = (material, envMapIntensity) => Object.assign(material, {
-    envMap: scene.environment,
-    envMapIntensity,
-    envMapRotation: scene.environmentRotation,
-  });
-  reflect(materials.brass, 1);
-  reflect(materials.gilt, 1);
-  reflect(materials.lacquer, 1);
-  reflect(materials.plate, 0.85);
-  materials.plate.color.set('#a0621a');
-  materials.plate.roughness = 0.4;
+  scene.add(model, lightPool({ radius: 10, color: '#16171b', at: [0, 0, -3], softness: 14, draw: footprint }));
+  reflect(scene, materials.brass, 1);
+  reflect(scene, materials.gilt, 1);
+  reflect(scene, materials.lacquer, 1);
+  reflect(scene, materials.plate, 0.62);
+  Object.assign(materials.plate, { metalness: 1, roughness: 0.34 });
+  materials.plate.color.set('#7c3d06');
   materials.ivory.color.set('#ffffff');
   materials.felt.color.set('#4d0f10');
   Object.assign(materials.spruce, { roughness: 0.6, clearcoat: 0.12 });
   materials.spruce.color.set('#cf9447');
   materials.maple.color.set('#a5672e');
   // The case above keeps the studio's light off the lyre.
-  const shaded = reflect(materials.lacquer.clone(), 0.04);
+  const shaded = Object.assign(reflect(scene, materials.lacquer.clone(), 0.22), { roughness: 0.34, clearcoat: 0.3, clearcoatRoughness: 0.3 });
   nodes.lyre.traverse((node) => {
     if (node.material === materials.lacquer) node.material = shaded;
   });

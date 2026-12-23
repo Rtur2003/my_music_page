@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Keyboard } from 'lucide-react';
 import * as sampler from '../player/piano';
 import { supports3D, whenIdle } from '../three/whenIdle';
-import { keyForCode, noteName, shiftOctave } from '../three/keyboard';
+import { keyForCode, MIDDLE_C, noteName, shiftOctave } from '../three/keyboard';
 import styles from './About.module.css';
 
 // The grand piano behind the statement. Scrolling walks around it and ends at the
@@ -178,6 +178,7 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
           <button type="button" onClick={() => shift(-1)} disabled={octave === -3} aria-label={en ? 'One octave down' : 'Bir oktav aşağı'}>
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
+          <output aria-label={en ? 'Middle of the view' : 'Görünen yerin ortası'}>{noteName(MIDDLE_C + octave * 12, en ? 'en' : 'tr')}</output>
           <button type="button" onClick={() => shift(1)} disabled={octave === 3} aria-label={en ? 'One octave up' : 'Bir oktav yukarı'}>
             <ChevronRight size={20} aria-hidden="true" />
           </button>

@@ -473,7 +473,7 @@ k.add('lyreFoot', k.slab(k.rrect(284, 140, 9, seg=4), 74, 100, 7, 4), M['lacquer
 for i, x in enumerate((-66, 0, 66)):
     g = k.group(f'pedal{i}', lyre, (x, -40, 118))
     path = k.smooth_path([(0, 20, 6), (0, -30, 6), (0, -62, 3), (0, -92, -5), (0, -128, -13), (0, -158, -15)], 6)
-    widths = [9, 9, 10, 14, 21, 25, 24, 14]
+    widths = [8, 8, 8.4, 10, 14, 17.5, 18, 11]
     bm = bmesh.new()
     rings = []
     for j, p in enumerate(path):
