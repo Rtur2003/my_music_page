@@ -43,7 +43,7 @@ test('dropping the needle on the same record moves it instead of pausing', async
   await play(record);
   await play(record, 0.4);
   expect(engine.toggle).not.toHaveBeenCalled();
-  expect(engine.start).toHaveBeenLastCalledWith('a.m4a', 0.4);
+  expect(engine.start).toHaveBeenLastCalledWith('a.m4a', 0.4, false);
 });
 
 test('switching records quickly never opens the embed', async () => {
@@ -61,8 +61,22 @@ test('a preview that cannot play, and a record without one, open the embed', asy
   expect(engine.stop).toHaveBeenCalled();
 });
 
-test('closing takes the record off', async () => {
+test('a record that comes over from the crate sounds when the needle is down', async () => {
+  const bring = vi.fn(() => true);
+  await act(async () => player.setCourier(bring));
+  await play(record);
+  expect(bring).toHaveBeenCalledWith(record);
+  expect(engine.start).toHaveBeenLastCalledWith('a.m4a', undefined, true);
+});
+
+test('putting a record on does not play it', async () => {
+  await act(async () => player.put(record));
+  expect(player).toMatchObject({ platter: record, release: null, playing: false });
+  expect(engine.start).not.toHaveBeenCalled();
+});
+
+test('closing stops the music, the record stays on the turntable', async () => {
   await play(record);
   await act(async () => player.close());
-  expect(player).toMatchObject({ release: null, mode: null, playing: false });
+  expect(player).toMatchObject({ release: null, mode: null, playing: false, platter: record });
 });

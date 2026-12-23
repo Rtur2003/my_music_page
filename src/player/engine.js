@@ -11,6 +11,8 @@ let bins = null;
 let keyAnalyser = null;
 let keyBins = null;
 let startAt = 0;
+let held = null; // a record on its way to the platter: { resolve, reject, late }
+const LATEST = 6000; // ms after which it sounds in any case
 const listeners = new Set();
 
 const emit = () => listeners.forEach((listener) => listener());
@@ -53,8 +55,10 @@ function connect() {
   bins = new Uint8Array(analyser.frequencyBinCount);
 }
 
-// `at` (0 to 1) drops the needle part-way into the record.
-export function start(url, at) {
+// `at` (0 to 1) drops the needle part-way into the record. With `hold` the record has yet to
+// reach the platter: it counts as playing, but sounds only from drop() on.
+export function start(url, at, hold) {
+  letGo();
   const el = element();
   connect();
   setRate(1);
@@ -65,17 +69,43 @@ export function start(url, at) {
     if (Number.isFinite(el.duration)) seek(at * el.duration);
     else startAt = at;
   }
-  return el.play();
+  const started = el.play();
+  if (!hold) return started;
+  // Only a play() inside the click may sound later on, so it is called and paused at once.
+  started.catch(() => {});
+  el.pause();
+  return new Promise((resolve, reject) => {
+    held = { resolve, reject, late: setTimeout(drop, LATEST) };
+  });
+}
+
+// The needle touches the record that start() held back.
+export function drop() {
+  if (!held) return;
+  clearTimeout(held.late);
+  const { resolve } = held;
+  held = null;
+  resolve(audio.play());
+}
+function letGo() {
+  if (!held) return false;
+  clearTimeout(held.late);
+  const { reject } = held;
+  held = null;
+  reject(Object.assign(new Error('another record'), { name: 'AbortError' }));
+  return true;
 }
 
 export function toggle() {
   if (!audio?.src) return;
-  if (audio.paused || audio.ended) audio.play().catch(() => {});
+  if (letGo()) emit();
+  else if (audio.paused || audio.ended) audio.play().catch(() => {});
   else audio.pause();
 }
 
 export function stop() {
   if (!audio) return;
+  letGo();
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
@@ -100,11 +130,12 @@ export function subscribe(listener) {
 }
 
 export function status() {
-  if (!audio?.src) return { loaded: false, playing: false, ended: false, buffering: false, time: 0, duration: 30, failed: false };
+  if (!audio?.src) return { loaded: false, playing: false, waiting: false, ended: false, buffering: false, time: 0, duration: 30, failed: false };
   return {
     loaded: true,
-    playing: !audio.paused && !audio.ended,
-    ended: audio.ended,
+    playing: Boolean(held) || (!audio.paused && !audio.ended),
+    waiting: Boolean(held),
+    ended: audio.ended && !held,
     buffering: !audio.paused && audio.readyState < 3,
     time: audio.currentTime,
     duration: Number.isFinite(audio.duration) ? audio.duration : 30,

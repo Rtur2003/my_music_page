@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as engine from './engine';
 
 // One player for the whole page: start a record anywhere and it keeps playing
@@ -12,6 +12,12 @@ const StatusContext = createContext(engine.status());
 export function PlayerProvider({ children }) {
   const [release, setRelease] = useState(null);
   const [mode, setMode] = useState(null); // 'deck' | 'embed'
+  // The record that lies on the turntable. It stays there when the music is over.
+  const [platter, setPlatter] = useState(null);
+  // From the 3D scene (RoomStage.jsx): brings a record over from the crate, and says whether it
+  // does. The sound then waits for the needle.
+  const courier = useRef(null);
+  const setCourier = useCallback((bring) => { courier.current = bring; }, []);
   const [status, setStatus] = useState(engine.status);
 
   useEffect(() => engine.subscribe(() => setStatus(engine.status())), []);
@@ -23,18 +29,25 @@ export function PlayerProvider({ children }) {
       return;
     }
     setRelease(next);
+    setPlatter(next);
+    const onItsWay = Boolean(courier.current?.(next));
     if (!next.preview) {
       engine.stop();
       setMode('embed');
       return;
     }
     setMode('deck');
-    engine.start(next.preview, at).catch((error) => {
+    engine.start(next.preview, at, onItsWay).catch((error) => {
       // A pause or another record interrupts play() with AbortError. That is not a failure.
       if (error?.name !== 'AbortError') setMode('embed');
     });
   }, [release, mode]);
 
+  // Puts a record on without playing it.
+  const put = useCallback((next) => {
+    courier.current?.(next);
+    setPlatter(next);
+  }, []);
   const toggle = useCallback(() => engine.toggle(), []);
   const fullTrack = useCallback(() => {
     engine.stop();
@@ -48,8 +61,8 @@ export function PlayerProvider({ children }) {
 
   const playing = mode === 'deck' && status.playing;
   const value = useMemo(
-    () => ({ release, mode, playing, play, toggle, fullTrack, close }),
-    [release, mode, playing, play, toggle, fullTrack, close],
+    () => ({ release, mode, playing, platter, setCourier, play, put, toggle, fullTrack, close }),
+    [release, mode, playing, platter, setCourier, play, put, toggle, fullTrack, close],
   );
   return (
     <PlayerContext.Provider value={value}>

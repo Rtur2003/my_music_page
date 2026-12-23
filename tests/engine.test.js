@@ -93,3 +93,42 @@ test('subscribers hear changes until they leave', async () => {
   expect(listener).not.toHaveBeenCalled();
   expect(engine.status().loaded).toBe(false);
 });
+
+describe('a record still on its way to the platter', () => {
+  test('counts as playing, but sounds only when the needle is down', async () => {
+    const started = engine.start('a.m4a', undefined, true);
+    expect(audio.paused).toBe(true);
+    expect(engine.status()).toMatchObject({ playing: true, waiting: true });
+    engine.drop();
+    await started;
+    expect(audio.paused).toBe(false);
+    expect(engine.status()).toMatchObject({ playing: true, waiting: false });
+  });
+
+  test('sounds in any case after a while', async () => {
+    vi.useFakeTimers();
+    const started = engine.start('a.m4a', undefined, true);
+    vi.advanceTimersByTime(6000);
+    vi.useRealTimers();
+    await started;
+    expect(audio.paused).toBe(false);
+  });
+
+  test.each(['toggle', 'stop'])('stays quiet after %s()', async (change) => {
+    const started = engine.start('a.m4a', undefined, true);
+    engine[change]();
+    await expect(started).rejects.toMatchObject({ name: 'AbortError' });
+    engine.drop();
+    expect(audio.paused).toBe(true);
+    expect(engine.status()).toMatchObject({ playing: false, waiting: false });
+  });
+
+  test('makes room for the next one', async () => {
+    const first = engine.start('a.m4a', undefined, true);
+    const second = engine.start('b.m4a', undefined, true);
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    engine.drop();
+    await second;
+    expect(audio).toMatchObject({ paused: false, src: 'b.m4a' });
+  });
+});
