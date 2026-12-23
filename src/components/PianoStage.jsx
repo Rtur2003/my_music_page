@@ -42,6 +42,7 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
     let gone = false;
     let lost = false;
     let progress = calm ? 1 : -1;
+    let asked = false; // for the samples
     let cancel = () => {};
 
     const build = async () => {
@@ -86,7 +87,10 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
       const { top, height } = runway.getBoundingClientRect();
       const next = calm ? 1 : Math.min(Math.max(-top / Math.max(height - window.innerHeight, 1), 0), 1);
       root.toggleAttribute('data-seated', next > 0.8);
-      if (next > 0.8 && pianoRef.current) sampler.prepare();
+      if (next > 0.8 && pianoRef.current && !asked) {
+        asked = true;
+        sampler.prepare();
+      }
       if (next === progress) return;
       progress = next;
       root.style.setProperty('--walk', progress.toFixed(3));
