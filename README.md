@@ -49,7 +49,7 @@ Leave out `bake` when only a shape changed: the shading takes about a minute per
 
 ### Piano samples
 
-`src/three/samples/` holds fifteen notes of the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and encoded as AAC. They load on the first touch of the keyboard. Keep the credit in the page footer.
+`src/three/samples/` holds fifteen notes of the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and encoded as AAC. They load when the visitor reaches the keyboard, so the first note sounds at once. Keep the credit in the page footer.
 
 ## SEO
 
