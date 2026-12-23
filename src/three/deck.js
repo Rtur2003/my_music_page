@@ -188,7 +188,8 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
       peak = Math.max(peak, levels[i]);
     }
     live = peak > 0.01 ? 1 : 0;
-    vinyl.setBands(levels, live);
+    // Text stands on the record in the closing view: the rings keep low there.
+    vinyl.setBands(levels, atEnd ? live * 0.3 : live);
     const bass = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
     beat = still ? 0 : Math.max(bass * bass, beat * 0.86);
     onBeat?.(beat);
@@ -207,8 +208,9 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   }
 
   function frameCamera(dt) {
-    // Upright screens have no room beside the title for the sleeve.
-    sleeve.visible = camera.aspect > 0.95;
+    // Upright screens have no room beside the title for the sleeve; in the closing view
+    // it would only show as a corner in the dark.
+    sleeve.visible = !atEnd && camera.aspect > 0.95;
     scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
     const { rest, near, end } = camera.aspect > 0.95 ? SHOTS.wide : SHOTS.tall;
     if (atEnd) {

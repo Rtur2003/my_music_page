@@ -12,7 +12,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  mask-image: linear-gradient(90deg, transparent 26%, #000 58%), linear-gradient(transparent 8%, #000 36%, #000 60%, transparent 92%);
+  mask-image: linear-gradient(90deg, transparent 20%, rgb(0 0 0 / 0.35) 32%, #000 45%), linear-gradient(transparent 6%, #000 30%, #000 72%, transparent 92%);
   mask-composite: intersect;
 }
 /* A picture of the record until the deck arrives, and where there is no 3D. */
@@ -109,7 +109,7 @@
 
 @media (max-width: 900px) {
   .contact { min-height: 0; padding-bottom: 32px; }
-  .deck { inset: 0 0 auto; height: min(62svh, 560px); mask-image: linear-gradient(transparent 12%, #000 40%, #000 66%, transparent); }
+  .deck { inset: 0 0 auto; height: min(62svh, 560px); mask-image: linear-gradient(transparent 12%, #000 35%, #000 74%, transparent); }
   .deck::before { left: 50%; width: 88vw; }
   .write { margin-top: min(44svh, 400px); padding-bottom: 40px; }
   .lede { max-width: none; }

@@ -23,7 +23,7 @@ export async function picture(src) {
   return image(src);
 }
 
-// Text set around the rim of the label, reading clockwise from the left.
+// Text set around the rim of the label. A negative radius sets it along the lower edge.
 function around(ctx, text, radius, middle) {
   const letters = [...text].map((letter) => [letter, ctx.measureText(letter).width / radius]);
   let angle = middle - letters.reduce((sum, [, step]) => sum + step, 0) / 2;
@@ -93,7 +93,7 @@ export async function labelTexture({ title, year, kind, tracks }, pixels = 1024)
   ctx.fillText([kind, tracks].filter(Boolean).join(' · '), 0, 346);
   ctx.globalAlpha = 0.75;
   ctx.font = '500 19px Archivo, sans-serif';
-  around(ctx, 'DÜZCE, TÜRKİYE', -462, Math.PI);
+  around(ctx, 'DÜZCE, TÜRKİYE', -462, 0);
   ctx.globalAlpha = 1;
 
   const texture = new CanvasTexture(canvas);
