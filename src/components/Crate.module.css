@@ -13,7 +13,16 @@
 
 /* The rule runs behind the sleeve in the hand. */
 .head { z-index: -2; }
-.sceneFrame { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 0.9s ease; }
+/* The lit floor ends in the dark, and the crate makes room for the player like the rest. */
+.sceneFrame {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  translate: 0 calc(var(--dock, 0px) * -0.6);
+  mask-image: linear-gradient(#000 calc(100% - 150px), transparent);
+  transition: opacity 0.9s ease, translate 0.6s var(--ease-out-expo);
+}
 .scene { display: block; width: 100%; height: 100%; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .crate[data-scene='deep'] .sceneFrame { opacity: 1; }
 
@@ -84,7 +93,7 @@
 
 @media (max-width: 800px) {
   .frame { padding-top: 82px; }
-  .sceneFrame { inset: 0 0 auto; height: 64svh; min-height: 400px; mask-image: linear-gradient(#000 78%, transparent); }
+  .sceneFrame { inset: 0 0 auto; height: 64svh; min-height: 400px; translate: none; mask-image: linear-gradient(#000 78%, transparent); }
   .flat { right: auto; left: var(--gutter); top: 128px; width: min(62vw, 34svh); translate: none; }
   .now { right: var(--gutter); width: auto; bottom: calc(112px + env(safe-area-inset-bottom) + var(--dock, 0px)); }
   .title, .title[data-long] { margin: 8px 0 10px; -webkit-line-clamp: 2; line-clamp: 2; }
@@ -94,6 +103,12 @@
   .actions { margin-top: 16px; gap: 10px 18px; }
   .steps { margin-left: auto; }
 }
+@media (max-width: 380px) {
+  .actions { gap: 10px 14px; }
+  .listen { min-width: 0; padding: 0 16px 0 14px; }
+  .actions a { font-size: 13px; }
+  .steps button { width: 44px; }
+}
 
 /* Low and wide: the title makes room for the timeline. */
 @media (max-height: 760px) and (min-width: 801px) {
@@ -101,7 +116,19 @@
   .title { font-size: clamp(34px, 3.6vw, 56px); margin: 10px 0 12px; }
   .actions { margin-top: 16px; }
 }
+/* A phone on its side: the crate and its caption share one low screen. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .frame { height: max(340px, 100svh); padding-top: 66px; }
+  .crate:not([data-scene='none']) .runway { height: calc(max(340px, 100svh) + 230svh); }
+  .crate:not([data-scene='none']) .frame { top: 0; }
+  .sceneFrame { inset: 0; height: auto; min-height: 0; mask-image: linear-gradient(#000 calc(100% - 60px), transparent); }
+  .now { right: auto; width: 46vw; bottom: calc(88px + var(--dock, 0px)); }
+  .title, .title[data-long] { margin: 4px 0 6px; font-size: 26px; }
+  .full { display: none; }
+  .actions { flex-wrap: nowrap; gap: 14px; margin-top: 10px; }
+  .steps { margin-left: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .title, .flat img { animation: none; }
-  .now { transition: none; }
+  .now, .sceneFrame { transition: none; }
 }

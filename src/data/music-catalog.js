@@ -30,9 +30,8 @@ export function embedFor(release) {
   return { src: `https://embed.music.apple.com/tr/album/${release.appleId}?app=music&theme=dark`, height: 175 };
 }
 
-// Curated records for the pinned "selected recordings" stage, each with its
-// display name. A record missing from the catalog is skipped instead of
-// breaking the stage.
+// Curated records that scrolling through the crate stops at, each with its
+// display name. A record missing from the catalog is skipped.
 const FEATURED = [
   { id: '4vFvtR83SCitvFGQKM1RMu', name: 'Crimson Desert' },
   { id: '5FCUNSEIFdnK5EIXl0pZ61', name: 'The Odyssey' },

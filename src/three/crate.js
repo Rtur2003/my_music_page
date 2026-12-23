@@ -142,8 +142,8 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       ctx.textBaseline = 'alphabetic';
       ctx.font = '750 118px Archivo, sans-serif';
       ctx.fillText(card[0], w / 2, 176);
-      ctx.font = '500 62px Archivo, sans-serif';
-      ctx.fillText(card[1], w / 2, 278);
+      ctx.font = '650 74px Archivo, sans-serif';
+      ctx.fillText(card[1], w / 2, 284);
     }),
   }));
   note.position.set(0, 0.92, 1.776);
@@ -351,7 +351,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   let printed = 0;
   async function print(i) {
     const turn = ++printed;
-    const art = await labelTexture(describe(releases[i]));
+    const art = await labelTexture(describe(releases[i]), 512);
     if (turn !== printed) return art.dispose();
     art.flipY = true;
     disc.label.map?.dispose();
@@ -486,7 +486,6 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   rack.finish();
   aim();
   lay();
-  const order = releases.map((_, i) => i).sort((a, b) => Math.abs(a - chosen) - Math.abs(b - chosen));
 
   return {
     seek,
@@ -502,9 +501,13 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       stage.invalidate();
     },
     async ready() {
-      await Promise.all([sleeves.load(order.slice(0, 24), stage.invalidate), sharpen(0, chosen), print(chosen)]);
+      const order = releases.map((_, i) => i).sort((a, b) => Math.abs(a - chosen) - Math.abs(b - chosen));
+      const covers = sleeves.load(order.slice(0, 24), stage.invalidate);
+      covers.then(() => sleeves.load(order.slice(24), stage.invalidate));
+      // A slow picture server must not keep the crate away: grey sleeves fill in as they come.
+      const patience = new Promise((resolve) => { window.setTimeout(resolve, 2500); });
+      await Promise.race([Promise.all([covers, sharpen(0, chosen), print(chosen)]), patience]);
       await stage.ready();
-      sleeves.load(order.slice(24), stage.invalidate);
     },
     rack,
     stage,

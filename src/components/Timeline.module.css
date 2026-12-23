@@ -90,6 +90,12 @@
   .key { display: none; }
 }
 
+@media (max-height: 520px) and (orientation: landscape) {
+  .timeline { bottom: calc(8px + var(--dock, 0px)); }
+  .plot { height: 36px; margin-bottom: 24px; }
+  .key { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mark, .timeline { transition: none; }
 }

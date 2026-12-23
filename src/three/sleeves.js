@@ -3,6 +3,7 @@ import {
   LinearMipmapLinearFilter, Matrix4, MeshDepthMaterial, MeshStandardMaterial, RGBAFormat, RGBADepthPacking, SRGBColorSpace,
   UnsignedByteType, Vector2,
 } from 'three';
+import { picture } from './artwork';
 
 const SIDE = 3.15; // 1 unit = 100 mm
 const ROWS = 12; // enough for the card to bend
@@ -116,8 +117,8 @@ const COLOUR = /* glsl */ `
 {
   vec2 at = vec2(vCover.x, 1.0 - vCover.y);
   vec3 art = texture(uCovers, vec3(at, vLayer)).rgb;
-  if (abs(vLayer - uSharp.x) < 0.5) art = mix(art, texture2D(uFirst, vCover).rgb, uSharpness.x);
-  if (abs(vLayer - uSharp.y) < 0.5) art = mix(art, texture2D(uSecond, vCover).rgb, uSharpness.y);
+  if (abs(vLayer - uSharp.x) < 0.5) art = mix(art, texture2D(uFirst, at).rgb, uSharpness.x);
+  if (abs(vLayer - uSharp.y) < 0.5) art = mix(art, texture2D(uSecond, at).rgb, uSharpness.y);
   float along = mix(vCover.x, vCover.y, step(2.5, vPart.x));
   // Light reaches down between two sleeves about as far as they stand apart.
   float deep = max(3.12 - vHeight, 0.0);
@@ -164,15 +165,6 @@ const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
 if (vPart.x < 0.5) totalEmissiveRadiance += diffuseColor.rgb * (0.05 + 0.1 * smoothstep(0.2, 1.8, vAir.z)) * mix(0.3, 1.0, cardShade);
 `;
-
-const image = (src) => new Promise((resolve) => {
-  const element = new Image();
-  element.crossOrigin = 'anonymous';
-  element.decoding = 'async';
-  element.onload = () => resolve(element);
-  element.onerror = () => resolve(null);
-  element.src = src;
-});
 
 // All sleeves of the crate in one draw call. `covers` holds a small cover address per sleeve.
 export function createSleeves(covers, blank) {
@@ -253,13 +245,14 @@ export function createSleeves(covers, blank) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = COVER;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      for (let at = 0; at < order.length && !gone; at += 8) {
-        const batch = order.slice(at, at + 8);
-        const pictures = await Promise.all(batch.map((i) => image(covers[i])));
+      for (let at = 0; at < order.length && !gone; at += 4) {
+        const batch = order.slice(at, at + 4);
+        const pictures = await Promise.all(batch.map((i) => picture(covers[i])));
         if (gone) return;
         batch.forEach((i, k) => {
           if (!pictures[k]) return;
           ctx.drawImage(pictures[k], 0, 0, COVER, COVER);
+          pictures[k].close?.();
           pixels.set(ctx.getImageData(0, 0, COVER, COVER).data, i * COVER * COVER * 4);
           art.addLayerUpdate(i);
         });
