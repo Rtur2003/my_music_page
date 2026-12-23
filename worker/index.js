@@ -8,6 +8,8 @@ import { fetchAppleReleases, mergeReleases } from '../shared/catalog.js';
 import { fetchReleases, getToken } from '../shared/spotify.js';
 
 const CACHE_SECONDS = 6 * 60 * 60;
+const KEEP_SECONDS = 30 * 24 * 60 * 60;
+const RETRY_SECONDS = 10 * 60;
 
 const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -37,6 +39,8 @@ async function releases(request, env, ctx) {
 
   const cache = caches.default;
   const key = new Request(new URL('/api/releases', request.url).toString());
+  // The last good answer outlives the fresh one, for the hours when Apple is unreachable.
+  const keepsake = new Request(new URL('/api/releases/last-good', request.url).toString());
   const hit = await cache.match(key);
   if (hit) return hit;
 
@@ -47,12 +51,24 @@ async function releases(request, env, ctx) {
       return null;
     }),
   ]);
-  // Neither live source answered: the page keeps the catalog it was built with.
-  if (!apple && base === committed) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  if (!apple) {
+    // Merged with this build's catalog: the kept list may be older than the last deployment.
+    const last = await (await cache.match(keepsake))?.json();
+    const headers = { 'Cache-Control': `public, max-age=${RETRY_SECONDS}`, 'X-Robots-Tag': 'noindex' };
+    const res = last || base !== committed
+      ? json({ updatedAt: last?.updatedAt ?? new Date().toISOString(), releases: mergeReleases(base, last?.releases ?? []) }, 200, headers)
+      // Nothing live and nothing kept: the page stays with the catalog it was built with.
+      : new Response(null, { status: 204, headers });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  }
 
-  const body = { updatedAt: new Date().toISOString(), releases: mergeReleases(base, apple ?? []) };
+  const body = { updatedAt: new Date().toISOString(), releases: mergeReleases(base, apple) };
   const res = json(body, 200, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
-  ctx.waitUntil(cache.put(key, res.clone()));
+  ctx.waitUntil(Promise.all([
+    cache.put(key, res.clone()),
+    cache.put(keepsake, json(body, 200, { 'Cache-Control': `public, max-age=${KEEP_SECONDS}` })),
+  ]));
   return res;
 }
 

@@ -149,7 +149,9 @@ section { position: relative; }
   contain-intrinsic-size: auto 1000px;
 }
 
-:root { --gutter: clamp(20px, 6vw, 96px); }
+:root { --gutter: clamp(20px, 6vw, 96px); --side: clamp(168px, 22%, 300px); --dock: 0px; }
+/* Set while the transport bar is open (Player.jsx). */
+html[data-dock] { --dock: 72px; }
 
 /* Every section opens the same way: a hairline, its name, and a live fact on the
    right. One system down the whole page instead of a new look per section. */
@@ -171,21 +173,9 @@ section { position: relative; }
   bottom: 0;
   height: 1px;
   background: var(--color-border-strong);
-  transform-origin: left;
 }
 .section-head h2 { font-size: inherit; font-weight: 600; letter-spacing: 0; }
 .section-head > span { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-/* The rule draws itself as it enters; browsers without scroll timelines just show it. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .section-head::after {
-      animation: drawRule linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 30%;
-    }
-  }
-}
-@keyframes drawRule { from { transform: scaleX(0); } }
 /* Red is the record light: the full stop in the name, and anything live
    (sound playing, data fetched just now). Nothing else uses it. */
 .live-dot {

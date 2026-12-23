@@ -52,28 +52,43 @@ function Meter({ playing }) {
 
 export default function Player() {
   const { release, mode, playing, play, toggle, fullTrack, close } = usePlayer();
-  const { time, duration, buffering } = usePlayerStatus();
+  const { time, duration, buffering, failed } = usePlayerStatus();
   const latest = useReleases().releases[0];
   const deckRef = useRef(null);
   const cardRef = useRef(null);
+  const turnRef = useRef(null);
   const { lang } = useTranslation();
   const en = lang === 'en';
   const shown = release ?? latest;
   const onDeck = release && mode === 'deck';
 
   useEffect(() => {
+    const hero = document.getElementById('hero');
     let frame = 0;
+    let heroHeight = hero?.offsetHeight ?? 0;
     const paint = () => {
       frame = 0;
       const deck = deckRef.current;
       if (!deck) return;
-      deck.style.setProperty('--scroll-turn', `${window.scrollY * 0.18}deg`);
-      deck.toggleAttribute('data-away', window.scrollY > window.innerHeight * 0.6);
+      // The hero has its own turntable: the small record appears once that one is gone.
+      const away = window.scrollY > heroHeight - window.innerHeight * 0.4;
+      deck.toggleAttribute('data-away', away);
+      if (away) turnRef.current.style.rotate = `${window.scrollY * 0.18}deg`;
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
     paint();
+    // Measured when it changes: asking on every scroll frame would force a layout each time.
+    const sizer = new ResizeObserver(() => {
+      heroHeight = hero.offsetHeight;
+      onScroll();
+    });
+    if (hero) sizer.observe(hero);
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+    return () => {
+      sizer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {
@@ -83,6 +98,11 @@ export default function Player() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [release, mode, close]);
+
+  // While the transport is open, pinned layouts keep their last line above it.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-dock', Boolean(onDeck));
+  }, [onDeck]);
 
   const onDisc = () => (onDeck ? toggle() : play(shown));
   const discLabel = onDeck
@@ -100,7 +120,7 @@ export default function Player() {
         <button type="button" className={styles.disc} onClick={onDisc} aria-label={discLabel}>
           <span className={styles.turn}>
             <span className={styles.vinyl} data-spinning={playing ? '' : undefined}>
-              <img src={coverArt(shown)} alt="" width="300" height="300" loading="lazy" decoding="async" />
+              <img ref={turnRef} src={coverArt(shown)} alt="" width="300" height="300" loading="lazy" decoding="async" />
             </span>
           </span>
         </button>
@@ -110,7 +130,7 @@ export default function Player() {
             <div className={styles.meta}>
               <span className={styles.title}>{release.title}</span>
               <span className={styles.time}>
-                {buffering ? (en ? 'Loading…' : 'Yükleniyor…') : `${en ? 'Preview' : 'Önizleme'} · ${clock(time)} / ${clock(duration)}`}
+                {failed ? (en ? 'Preview unavailable' : 'Önizleme açılamadı') : buffering ? (en ? 'Loading…' : 'Yükleniyor…') : `${en ? 'Preview' : 'Önizleme'} · ${clock(time)} / ${clock(duration)}`}
               </span>
             </div>
             <Meter playing={playing} />

@@ -1,74 +1,68 @@
-.timeline { margin: 28px 0 8px; }
-
-.caption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 24px;
-  /* Headroom for the tooltip, so it never covers the caption. */
-  margin-bottom: 64px;
-  font-size: 13px;
+.timeline {
+  position: absolute;
+  z-index: 3;
+  left: var(--gutter);
+  right: var(--gutter);
+  /* The player's bar has its room below, whether it is there or not: nothing moves on play. */
+  bottom: 84px;
 }
-
-.caption > span:first-child { font-weight: 600; }
-.key { color: var(--color-text-muted); }
 
 /* The plot: marks grow from one baseline; year lines are hairlines below everything. */
 .plot {
   position: relative;
-  height: 112px;
-  margin-bottom: 26px;
+  height: 58px;
   border-bottom: 1px solid var(--color-border-strong);
-  cursor: crosshair;
+  cursor: ew-resize;
   touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
+/* A taller area to aim at than what is drawn. */
+.plot::before { content: ''; position: absolute; inset: -14px 0 0; }
+.plot:focus-visible { outline-offset: 8px; }
 
-.plot:focus-visible { outline-offset: 6px; }
+.line { position: absolute; top: 0; bottom: -24px; border-left: 1px solid var(--color-border); pointer-events: none; }
 
-.year {
+/* Under each stretch its year, a button that goes to the first record of that year. */
+.years { position: relative; height: 44px; margin-bottom: -44px; }
+.years button {
   position: absolute;
   top: 0;
-  bottom: -22px;
-  padding-left: 6px;
-  border-left: 1px solid var(--color-border);
+  height: 100%;
+  padding: 5px 0 0 8px;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   font-size: 12px;
+  line-height: 18px;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  transition: color 0.2s ease;
 }
+.years button:not(:disabled) span { border-bottom: 1px solid var(--color-border-strong); }
+.years button:hover { color: var(--color-text); }
+.years button:hover span { border-color: currentColor; }
 
 .mark {
   position: absolute;
   bottom: 0;
   width: 3px;
-  height: calc(14px + var(--h) * (100% - 40px));
+  height: calc(9px + var(--h) * (100% - 17px));
   margin-left: -1.5px;
-  border-radius: 2px 2px 0 0;
-  background: rgb(241 241 239 / 0.55);
+  background: #6b6b6a;
   pointer-events: none;
-  transition: background-color 0.2s ease, transform 0.3s var(--ease-out-expo);
-  transform-origin: bottom;
+  transition: background-color 0.2s ease;
 }
-
-.mark[data-active] { background: var(--color-text); transform: scaleY(1.06); }
-.mark[data-playing] { background: var(--color-signal); }
-
-.crosshair {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--color-border-strong);
-  pointer-events: none;
-}
+.mark[data-hovered] { background: #c4c4c2; }
+/* A needle marks the chosen one, as on a radio dial. */
+.mark[data-chosen] { z-index: 1; background: var(--color-text); }
+.mark[data-chosen]::before { content: ''; position: absolute; left: 1px; bottom: 0; width: 1px; height: 65px; background: var(--color-text); }
+.mark[data-playing], .mark[data-playing]::before { background: var(--color-signal); }
 
 /* Anchored at its mark and shifted by the same fraction of its own width, so it
    never leaves the plot at either end. */
 .tip {
   position: absolute;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 14px);
   z-index: 2;
   display: grid;
   gap: 2px;
@@ -83,7 +77,6 @@
   color: var(--color-text-muted);
   pointer-events: none;
 }
-
 .tip strong {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -93,9 +86,23 @@
   color: var(--color-text);
 }
 
-@media (max-width: 700px) {
-  .plot { height: 84px; }
-  .year { font-size: 11px; }
+.key { position: relative; margin-top: 5px; font-size: 12px; line-height: 18px; text-align: right; color: var(--color-text-muted); pointer-events: none; }
+
+@media (max-width: 800px) {
+  .timeline { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .plot { height: 44px; }
+  .years { margin-bottom: -18px; }
+  .mark { width: 2px; margin-left: -1px; }
+  .mark[data-chosen]::before { left: 0; width: 2px; height: 49px; }
+  .key { display: none; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .timeline { bottom: 74px; }
+  .plot { height: 36px; }
+  .years { margin-bottom: -20px; }
+  .mark[data-chosen]::before { height: 41px; }
+  .key { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

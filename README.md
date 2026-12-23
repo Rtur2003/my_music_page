@@ -1,6 +1,6 @@
 # hasan-arthur-altuntas.com.tr
 
-Music site of Hasan Arthur Altuntaş — React 19 + Vite 8, GSAP/Lenis motion, deployed as static assets on Cloudflare Workers.
+Music site of Hasan Arthur Altuntaş: a turntable you can play, a record crate with every release and a grand piano you can play on, all modelled for this page. React 19 + Vite 8, three.js, GSAP/Lenis motion, deployed as static assets on Cloudflare Workers.
 
 ## Scripts
 
@@ -9,15 +9,50 @@ npm run dev      # dev server (client-rendered)
 npm run build    # client build → SSR build → prerender into dist/index.html
 npm run preview  # serve dist/ like production: CSP from _headers, brotli, real 404s, /api/releases → 204
 npm run lint     # oxlint
+npm test         # vitest: player, tonearm, keyboard, catalog, Worker, SEO
 ```
 
 ## How the build works
 
-- `prebuild` refreshes the data the page is built from: `sync-catalog.js` (releases + Apple previews → `src/data/releases.json`), `sync-repos.js` (GitHub stars/language/last push → `src/data/repos.json`) and `sync-covers.js` (newest cover → `public/covers/`, so the hero image, the LCP element, is served from the site itself). Each keeps the previous data if a source is down.
+- `prebuild` refreshes the data the page is built from: `sync-catalog.js` (releases + Apple previews → `src/data/releases.json`), `sync-repos.js` (GitHub stars/language/last push → `src/data/repos.json`) and `sync-covers.js` (newest cover → `public/covers/`, so the hero image, the LCP element, is served from the site itself). Each keeps the previous data if a source is down. A GitHub repository that is no longer public keeps its place in the list but loses its link.
 - `scripts/prerender.js` renders `<App />` with `react-dom/server` for both languages, inlines the stylesheet and writes `dist/index.html` and `dist/en/index.html`; `src/main.jsx` hydrates it. Crawlers and link previews get real HTML.
 - One surface, one type family: Archivo (SIL OFL, self-hosted in `public/fonts/`), with its width axis for display type. Red (`--color-signal`) only means "live".
-- `src/player/engine.js` plays a release's 30-second Apple preview through Web Audio and exposes its spectrum. `src/components/Turntable.jsx` turns the hero record with it and lights its grooves; `Player.jsx` is the transport with a live meter. "Full track" (or a release without a preview) falls back to the plain Spotify / Apple Music embed. Any "listen" button calls `usePlayer().play(release)`.
-- `src/components/Timeline.jsx` plots every release by date (height = track count); the archive below is its table view.
+- `src/player/engine.js` plays a release's 30-second Apple preview through Web Audio and exposes its spectrum. The 3D scenes follow that spectrum; `Player.jsx` is the transport with a live meter. "Full track" (or a release without a preview) falls back to the plain Spotify / Apple Music embed. Any "listen" button calls `usePlayer().play(release)`.
+- `src/components/Crate.jsx` is the discography: the 3D crate, the caption of the chosen record and `Timeline.jsx`, a slider that plots every release by date (height = track count). The index below lists the same records by year, as plain rows with filters.
+
+## The 3D scenes
+
+| Scene | What it does |
+|---|---|
+| `src/three/room.js` (hero and discography) | One table, one light and one canvas (`Room.jsx`, `RoomStage.jsx`) for the turntable and the crate beside it. Between the two sections the camera goes from the needle over to the crate, and the sleeve that stands behind the deck goes along and drops into its place. A record that starts to play comes out of its sleeve and over to the platter, the one before goes back, and the sound waits for the needle (`hold` and `drop()` in `engine.js`). |
+| `src/three/deck.js` (hero) | Tap the record to play or pause, drag it to scratch, drag the tonearm to a passage, press the start button, move the pitch fader. The needle follows the song; the grooves show its spectrum. Scrolling moves the camera to the stylus. The same canvas moves to the contact section at the foot of the page: needle in the run-out, the address etched beside the label. |
+| `src/three/crate.js` (discography) | Every release stands in a birch ply crate with its real cover, newest in front, a card before each older year. Scrolling stops at the featured records (`music-catalog.js`); drag, swipe, tap, the arrows or the timeline reach the rest. The chosen sleeve is drawn up and its record looks out. |
+| `src/three/piano.js` (About) | Scrolling walks from the audience's side over the strings to the keyboard. Keys and dampers follow the recording that is playing, and visitors can play with a mouse, several fingers or the computer keyboard (`Z`/`X` change the octave, `Esc` leaves). Small screens show part of the keyboard, with buttons that move along it by an octave. |
+
+- **Loading.** three.js and the models load after the first paint, when the section is near. Until then, and wherever WebGL is missing, `Turntable.jsx` and the plain About section are the page. Data-saver visitors get those too.
+- **Cost.** Frames are drawn only when something moves, all sleeves are one instanced draw call, scenes pause off-screen, and slow devices get a lower resolution until they have caught up. If the graphics card drops a scene, `useScene.js` rebuilds it twice before it settles for the plain page.
+- **Reduced motion.** No camera moves and no spinning; everything stays playable.
+- **Pure logic.** `deckMotion.js`, `crateMotion.js` (hand, gravity and the air between sleeves), `keyboard.js` and `src/player/spectrum.js` hold the maths without three.js, so the tests need no browser.
+- **CSP.** The policy allows no WebAssembly, so the models are decoded by meshoptimizer's JavaScript decoder, in a worker.
+
+### Rebuilding the models
+
+The instruments and the crate are generated by Python scripts in `models/`, in real millimetres. You need Blender 5 and ffmpeg.
+
+```bash
+blender -b -P models/turntable.py -- export bake   # models/build/turntable.glb + turntable-ao.png
+blender -b -P models/piano.py -- export bake
+blender -b -P models/crate.py -- export
+node scripts/build-models.js                       # merge, quantise, compress into src/three/models/
+ffmpeg -y -i models/build/turntable-ao.png -vf format=gray -quality 82 src/three/models/turntable-ao.webp
+ffmpeg -y -i models/build/piano-ao.png -vf format=gray -quality 82 src/three/models/piano-ao.webp
+```
+
+Leave out `bake` when only a shape changed: the shading takes about a minute per model. The dimensions in `deckMotion.js` match `models/turntable.py`, and those in `crateMotion.js` match `models/crate.py`, so change them together.
+
+### Piano samples
+
+`src/three/samples/` holds fifteen notes of the [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and encoded as AAC. They load when the visitor reaches the keyboard, so the first note sounds at once. Keep the credit in the page footer.
 
 ## SEO
 
@@ -40,7 +75,7 @@ The language comes from the URL; the TR/EN switch is a real link, so both pages 
 The page never goes stale, in three layers:
 
 1. **Always on, no setup:** the official Spotify artist embed shows the current popular tracks. It loads on request, since it sets third-party cookies.
-2. **Runtime (Worker):** `worker/index.js` serves `GET /api/releases`: every release from Apple's public iTunes API (exact dates, no key needed) merged by title with Spotify album ids (`shared/catalog.js`), cached 6 h at the edge. The page swaps it in on load; the hero follows the newest release. Releases with a Spotify id play in Spotify's embed, the rest in Apple Music's.
+2. **Runtime (Worker):** `worker/index.js` serves `GET /api/releases`: every release from Apple's public iTunes API (exact dates, no key needed) merged by title with Spotify album ids (`shared/catalog.js`), cached 6 h at the edge. If Apple refuses, it tries another storefront, then the last good answer (kept 30 days). The page swaps it in on load; the hero follows the newest release. Releases with a Spotify id play in Spotify's embed, the rest in Apple Music's.
 3. **Build time:** `npm run build` runs `scripts/sync-catalog.js` first and rewrites `src/data/releases.json`, so the prerendered HTML, JSON-LD, sitemap and `llms.txt` list the full discography.
 
 Spotify keys are optional; with them every release also gets its Spotify id (developer.spotify.com, client-credentials, no user login):

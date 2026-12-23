@@ -1,91 +1,70 @@
 .contact {
-  padding: clamp(96px, 15vh, 170px) var(--gutter) clamp(80px, 12vh, 140px);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: max(680px, 100svh);
+  padding: clamp(110px, 16vh, 170px) var(--gutter) 40px;
 }
 
-.inner {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 48px 8vw;
-  align-items: end;
-  margin-top: clamp(40px, 8vh, 80px);
+/* The record comes out of the dark on the right; the address is set on the left. */
+.deck {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  mask-image: linear-gradient(90deg, transparent 20%, rgb(0 0 0 / 0.35) 32%, #000 45%), linear-gradient(transparent 14%, #000 34%, #000 72%, transparent 92%);
+  mask-composite: intersect;
 }
+/* A picture of the record until the deck arrives, and where there is no 3D. */
+.deck::before {
+  content: '';
+  position: absolute;
+  top: 47%;
+  left: 72%;
+  width: min(56vw, 82vh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: url('/assets/images/record-800.webp') center / cover;
+}
+.deck[data-deck]::before { display: none; }
 
-.lede {
-  grid-column: 1;
-  font-size: clamp(1.15rem, 1rem + 0.6vw, 1.5rem);
-  color: var(--color-text-muted);
-}
+.write { margin-top: auto; padding-bottom: clamp(48px, 9vh, 96px); pointer-events: none; }
+.write a { pointer-events: auto; }
+.lede { max-width: 24ch; font-size: clamp(1.15rem, 1rem + 0.6vw, 1.5rem); line-height: 1.35; color: var(--color-text-muted); }
 
 /* The address itself is the call to action: honest, readable, copyable. */
 .email {
-  grid-column: 1;
-  justify-self: start;
+  display: inline-block;
   position: relative;
-  margin-top: -32px;
-  padding-bottom: 8px;
+  margin-top: 18px;
+  padding-bottom: 10px;
   font-family: var(--font-display);
-  /* Sized to the column so the address stays on one line at every width. */
-  font-size: min(3.6cqi, 3.4rem);
-  font-weight: 800;
+  /* Stays on one line at every width. */
+  font-size: clamp(1.4rem, 2.1vw, 2.3rem);
+  font-weight: 700;
   font-stretch: 108%;
   line-height: 1;
-  letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
+  letter-spacing: -0.035em;
 }
-
 .email::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 2px;
+  height: 1px;
   background: currentColor;
-  transform: scaleX(0.2);
-  transform-origin: left;
-  transition: transform 0.6s var(--ease-out-expo);
+  opacity: 0.5;
+  transition: opacity 0.4s var(--ease-out-expo);
 }
-
 .email:hover::after,
-.email:focus-visible::after { transform: scaleX(1); }
+.email:focus-visible::after { opacity: 1; }
 
-.credits {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  display: grid;
-  gap: 0;
-  border-top: 1px solid var(--color-border-strong);
-}
-
-.credit {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  gap: 16px;
-  align-items: baseline;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--color-border-strong);
-}
-
-.credit dt {
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
-.credit dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 18px;
-}
-
-.credit a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  font-size: 15px;
-  transition: color 0.3s var(--ease-out-expo);
-}
-
+.credits { display: grid; grid-template-columns: 1.5fr 1fr 1.3fr 0.8fr; gap: 0 clamp(24px, 4vw, 64px); }
+.credit { padding: 14px 0 0; border-top: 1px solid var(--color-border-strong); }
+.credit dt { font-size: 13px; color: var(--color-text-muted); }
+.credit dd { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.credit a { display: inline-flex; align-items: center; min-height: 36px; font-size: 15px; transition: color 0.3s var(--ease-out-expo); }
 .credit a:hover { color: var(--color-text-muted); }
 
 .footer {
@@ -122,16 +101,22 @@
   margin: var(--space-xs) var(--gutter) 0;
   font-size: 11px;
   line-height: 1.5;
-  color: rgba(241, 241, 239, 0.18);
+  color: rgba(241, 241, 239, 0.55);
   letter-spacing: 0.01em;
 }
+.colophon a { text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 900px) {
-  .inner { grid-template-columns: 1fr; gap: 40px; }
-  .credits { grid-column: 1; grid-row: auto; }
-  .email { margin-top: -28px; font-size: 6cqi; }
+  .contact { min-height: 0; padding-bottom: 32px; }
+  .deck { inset: 0 0 auto; height: min(62svh, 560px); mask-image: linear-gradient(transparent 12%, #000 35%, #000 74%, transparent); }
+  .deck::before { left: 50%; width: 88vw; }
+  .write { margin-top: min(44svh, 400px); padding-bottom: 40px; }
+  .lede { max-width: none; }
+  .email { font-size: min(6.2vw, 3rem); }
+  .credits { grid-template-columns: 1fr; }
+  .credit { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: baseline; padding: 8px 0; }
 }
 
 @media (max-width: 700px) {
-  .footerBar { flex-direction: column; text-align: center; }
+  .footerBar { flex-direction: column; align-items: flex-start; }
 }

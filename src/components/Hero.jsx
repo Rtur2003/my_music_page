@@ -1,11 +1,12 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { ArrowDown, ArrowUpRight, Pause, Play } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Disc3, Pause, Play } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
-import { artistProfile, coverArt, yearRange } from '../data/music-catalog';
+import { artistProfile, coverArt, fitTitle, labelOf, shortTitle, yearRange } from '../data/music-catalog';
 import { useReleases } from '../data/ReleasesContext';
 import { usePlayer } from '../player/PlayerContext';
+import { useRoom } from './RoomContext';
 import Turntable from './Turntable';
 import styles from './Hero.module.css';
 
@@ -19,57 +20,66 @@ const SLEEVE_SIZES = '(max-width: 800px) 50vw, 29vw';
 
 export default function Hero() {
   const rootRef = useRef(null);
+  const progress = useRef(0);
+  const { room, deck: scene, onDeck } = useRoom();
   const { lang } = useTranslation();
   const english = lang === 'en';
   // The sleeve and the main call to action always point at the newest release.
   const { releases } = useReleases();
   const latest = releases[0];
   const first = yearRange(releases)?.[0];
-  const { release, playing, play } = usePlayer();
-  // The turntable holds whatever is playing; at rest, the newest release.
-  const onDeck = release ?? latest;
+  const { release, playing, play, put } = usePlayer();
   const latestPlaying = playing && release?.id === latest.id;
-  const latestKind = { album: english ? 'album' : 'albüm', ep: 'EP', single: 'single' }[latest.type]
-    ?? (english ? 'release' : 'yayın');
+  const kindOf = { album: english ? 'album' : 'albüm', ep: 'EP', single: 'single' };
+  const cueName = shortTitle(onDeck);
+  const latestKind = kindOf[latest.type] ?? (english ? 'recording' : 'kayıt');
+  const { kind, tracks } = labelOf(onDeck, english);
+
+  const nextRecord = () => {
+    const next = releases[(releases.findIndex(({ id }) => id === onDeck.id) + 1) % releases.length];
+    if (release) play(next);
+    else put(next);
+  };
 
   useGSAP(
     () => {
       const media = gsap.matchMedia();
       media.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.to(`.${styles.record}`, {
-          rotation: 95,
-          yPercent: 12,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: rootRef.current,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: 1,
+        const scrollTrigger = {
+          trigger: rootRef.current,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: true,
+          onUpdate: ({ progress: at }) => {
+            progress.current = at;
+            room.current?.scrollTo(at);
           },
-        });
-        gsap.fromTo(`.${styles.sleeve}`, { yPercent: 15, rotation: -12 }, {
-          yPercent: -15, rotation: -4, ease: 'none',
-          scrollTrigger: { trigger: rootRef.current, start: 'top top', end: 'bottom top', scrub: 0.7 },
-        });
-        gsap.to(`.${styles.title}`, {
-          yPercent: -18,
-          opacity: 0.3,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: rootRef.current,
-            start: 'top top',
-            end: 'bottom top',
-            scrub: true,
-          },
-        });
+        };
+        gsap.timeline({ scrollTrigger, defaults: { ease: 'none' } })
+          // Opacity alone: the page's only h1 must stay there for screen readers.
+          .to(`.${styles.title}`, { yPercent: -26, opacity: 0, duration: 0.42 }, 0.06)
+          .to([`.${styles.bottomline}`, `.${styles.topline}`], { autoAlpha: 0, y: -24, duration: 0.26 }, 0.04)
+          .fromTo(`.${styles.record}`, { rotation: 0 }, { rotation: 95, duration: 1 }, 0)
+          .fromTo(`.${styles.cue}`, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.22 }, 0.62)
+          .to({}, { duration: 0.16 });
+        // The caption of the needle goes before the camera leaves for the crate (Crate.jsx), on the spot.
+        // The words first, then the shade that keeps the deck from showing through them.
+        gsap.timeline({ scrollTrigger: { trigger: rootRef.current, start: 'bottom bottom', end: 'bottom 90%', scrub: true, invalidateOnRefresh: true }, defaults: { ease: 'none' } })
+          .fromTo(`.${styles.cueBody}`, { y: 0 }, { y: () => window.innerHeight * 0.1, duration: 1 }, 0)
+          .fromTo(`.${styles.cueBody} > *`, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.55 }, 0)
+          .fromTo(`.${styles.cueBody}`, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.5 }, 0.5);
       });
       return () => media.revert();
     },
     { scope: rootRef },
   );
+  useEffect(() => {
+    if (scene === 'deep') room.current?.scrollTo(progress.current);
+  }, [scene, room]);
 
   return (
-    <section id="hero" ref={rootRef} className={styles.hero}>
+    <section id="hero" ref={rootRef} className={styles.hero} data-scene={scene}>
+      <div className={styles.frame}>
       <div className={styles.topline}>
         <span>{english ? 'Composer · Pianist · Producer' : 'Besteci · Piyanist · Prodüktör'}</span>
         <a href={artistProfile.spotifyUrl} target="_blank" rel="noopener">
@@ -113,6 +123,24 @@ export default function Hero() {
           </Turntable>
         </div>
       </div>
+      <div className={styles.cue}><div className={styles.cueBody}>
+        <span className={styles.cueState}>
+          {playing && <i className="live-dot" aria-hidden="true" />}
+          {playing ? (english ? 'Playing' : 'Çalıyor') : (english ? 'On the deck' : 'Plakta')}
+        </span>
+        <h2 className={styles.cueTitle} {...fitTitle(cueName)}>{cueName}</h2>
+        <span className={styles.cueFacts}>{[kind, onDeck.year, tracks].filter(Boolean).join(' · ')}</span>
+        <div className={styles.cueActions}>
+          <button type="button" className={styles.listen} onClick={() => play(onDeck)}>
+            {playing ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+            {playing ? (english ? 'Stop the platter' : 'Plağı durdur') : (english ? 'Drop the needle' : 'İğneyi indir')}
+          </button>
+          <button type="button" className={styles.swap} onClick={nextRecord}>
+            <Disc3 size={18} aria-hidden="true" />
+            {english ? 'Next record' : 'Sıradaki plak'}
+          </button>
+        </div>
+      </div></div>
       <div className={styles.bottomline}>
         <p>
           {first && (
@@ -124,21 +152,24 @@ export default function Hero() {
             ? 'Film and game music reworked for piano and orchestra, and pieces of my own.'
             : 'Piyano ve orkestra için yeniden düzenlenmiş film ve oyun müzikleri, bir de kendi parçalarım.'}
         </p>
-        <button
-          type="button"
-          className={styles.listen}
-          onClick={() => play(latest)}
-          title={latest.title}
-          aria-pressed={latestPlaying}
-        >
-          {latestPlaying ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-          <span className={styles.listenKicker}>{english ? `New ${latestKind}` : `Yeni ${latestKind}`}</span>
-          <span className={styles.listenTitle}>{latest.title}</span>
-        </button>
-        <a className={styles.explore} href="#project-list">
-          {english ? 'Selected recordings' : 'Seçili kayıtlar'}
-          <ArrowDown size={19} aria-hidden="true" />
-        </a>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.listen}
+            onClick={() => play(latest)}
+            title={latest.title}
+            aria-pressed={latestPlaying}
+          >
+            {latestPlaying ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+            <span className={styles.listenKicker}>{english ? `New ${latestKind}` : `Yeni ${latestKind}`}</span>
+            <span className={styles.listenTitle}>{latest.title}</span>
+          </button>
+          <a className={styles.explore} href="#project-list">
+            {english ? 'Browse the records' : 'Plaklara göz at'}
+            <ArrowDown size={19} aria-hidden="true" />
+          </a>
+        </div>
+      </div>
       </div>
     </section>
   );

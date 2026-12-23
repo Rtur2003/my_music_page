@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
-import { TRACKS } from '../data/projects';
+import { projectUrl, TRACKS } from '../data/projects';
 import repos from '../data/repos.json' with { type: 'json' };
 import styles from './Software.module.css';
 
@@ -16,7 +16,7 @@ export default function Software() {
         <span>{TRACKS.length} {en ? 'projects' : 'proje'}</span>
       </div>
       <div className={styles.copy}>
-        <p>{en ? 'Open-source projects on sound and AI. The code is on GitHub.' : 'Ses ve yapay zekâ üzerine açık kaynak projeler. Kodları GitHub’da.'}</p>
+        <p>{en ? 'Projects on sound and AI. Most are open source, with the code on GitHub.' : 'Ses ve yapay zekâ üzerine projeler. Çoğu açık kaynak, kodları GitHub’da.'}</p>
         <div className={styles.links}>
           <a href="https://hasan-arthur-altuntas.xyz" target="_blank" rel="me noopener">
             {en ? 'CrownCode platform' : 'CrownCode platformu'}
@@ -32,21 +32,28 @@ export default function Software() {
       <ol className={styles.tracklist}>
         {TRACKS.map((track) => {
           const repo = repos[track.repo];
-          const facts = [
-            track.stack,
-            repo && (en ? `${repo.stars} ${repo.stars === 1 ? 'star' : 'stars'}` : `${repo.stars} yıldız`),
-            repo && `${en ? 'updated' : 'güncellendi'} ${updated.format(new Date(repo.pushedAt))}`,
-          ].filter(Boolean).join(' · ');
+          const url = projectUrl(track, repos, lang);
+          const body = (
+            <>
+              <span className={styles.name}>{track.name}</span>
+              <span className={styles.hook}>
+                {track[lang]}
+                <span className={styles.stack}>{track.stack}</span>
+              </span>
+              <span className={styles.date}>
+                {repo?.pushedAt && <><span className="sr-only">{en ? 'Updated' : 'Güncellendi:'} </span>{updated.format(new Date(repo.pushedAt))}</>}
+                {!url && <span>{en ? 'Code not public' : 'Kodu kapalı'}</span>}
+              </span>
+            </>
+          );
           return (
             <li key={track.repo}>
-              <a href={track.url} target="_blank" rel="noopener" className={styles.track}>
-                <span className={styles.body}>
-                  <span className={styles.name}>{track.name}</span>
-                  <span className={styles.hook}>{track[lang]}</span>
-                  <span className={styles.meta}>{facts}</span>
-                </span>
-                <ArrowUpRight className={styles.arrow} size={22} aria-hidden="true" />
-              </a>
+              {url ? (
+                <a href={url} target="_blank" rel="noopener" className={styles.track}>
+                  {body}
+                  <ArrowUpRight className={styles.arrow} size={18} aria-hidden="true" />
+                </a>
+              ) : <div className={styles.track}>{body}</div>}
             </li>
           );
         })}

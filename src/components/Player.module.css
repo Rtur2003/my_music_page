@@ -1,15 +1,16 @@
 /* ---- The record that follows the page ---- */
 .deck {
   position: fixed;
-  left: max(20px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 80;
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
   gap: 12px;
   opacity: 0;
   transform: translateY(24px) scale(0.9);
-  transform-origin: left bottom;
+  transform-origin: right bottom;
   pointer-events: none;
   transition: opacity 0.5s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
 }
@@ -21,15 +22,35 @@
   pointer-events: auto;
 }
 
+/* Playing: a bar along the bottom edge, so it never sits on top of the page's text. */
+.deck[data-active] {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  flex-direction: row;
+  gap: 16px;
+  padding: 6px var(--gutter) calc(6px + env(safe-area-inset-bottom));
+  background: var(--color-bg-raised);
+  border-top: 1px solid var(--color-border);
+}
+.deck[data-active] .turn { width: 58px; height: 58px; }
+
+/* Small screens have no margin for it: there it would lie on the text. */
+@media (max-width: 1200px) {
+  .deck:not([data-active]) { display: none; }
+}
+
+/* The crate, and the turntable at the foot of the page, have records of their own. */
+:global(html[data-crate]) .deck:not([data-active]),
+:global(html:has([data-deck])) .deck:not([data-active]),
 .deck[data-hidden] { opacity: 0; transform: translateY(24px) scale(0.9); pointer-events: none; }
 
 .disc { flex: none; padding: 0; border-radius: 50%; }
 
 .turn {
   display: block;
-  width: 60px;
-  height: 60px;
-  transform: rotate(var(--scroll-turn, 0deg));
+  width: 52px;
+  height: 52px;
 }
 
 .vinyl {
@@ -39,15 +60,9 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background:
-    repeating-radial-gradient(circle, transparent 0 1.5px, rgb(255 255 255 / 0.07) 2px, transparent 2.5px),
-    conic-gradient(from 35deg, #101015, #3a373f 14%, #0c0c10 36%, #45424e 62%, #0b0b0e 80%, #101015);
+  background: url('/assets/images/record-180.webp') center / cover;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.12);
-  animation: spin 1.8s linear infinite;
-  animation-play-state: paused;
 }
-
-.vinyl[data-spinning] { animation-play-state: running; }
 
 .vinyl img {
   width: 42%;
@@ -55,7 +70,9 @@
   border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 0 0 2px rgb(0 0 0 / 0.5);
+  animation: spin 1.8s linear infinite paused;
 }
+.vinyl[data-spinning] img { animation-play-state: running; }
 
 .vinyl::after {
   content: '';
@@ -68,7 +85,12 @@
 
 .disc:hover .vinyl { box-shadow: 0 10px 30px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 0 0 3px rgb(241 241 239 / 0.35); }
 
+/* The record alone fits the page margin; its title shows on demand. */
 .caption {
+  opacity: 0;
+  translate: 8px 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, translate 0.4s var(--ease-out-expo);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -81,6 +103,7 @@
   color: var(--color-text);
 }
 
+.disc:hover + .caption, .disc:focus-visible + .caption { opacity: 1; translate: 0 0; }
 .caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .caption svg { flex-shrink: 0; color: var(--color-text); }
 
@@ -88,17 +111,12 @@
 
 /* ---- Transport: the record opened into controls ---- */
 .transport {
-  position: relative;
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 6px;
-  width: min(440px, calc(100vw - 112px));
+  min-width: 0;
   min-height: 60px;
-  padding: 6px 6px 8px 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-raised);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
   animation: open 0.45s var(--ease-out-expo);
 }
 
@@ -108,7 +126,7 @@
 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
 .time { font-size: 12px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.meter { flex: none; width: 64px; height: 26px; }
+.meter { flex: none; width: 120px; height: 30px; margin-right: 10px; }
 
 .icon {
   flex: none;
@@ -141,7 +159,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  top: -7px;
   width: 100%;
   height: 12px;
   margin: 0;
@@ -219,19 +237,24 @@
 
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
+/* Narrow margins: a smaller record still clears the text column. */
+@media (min-width: 701px) and (max-width: 1360px) {
+  .deck:not([data-active]) { right: 10px; bottom: 14px; }
+  .turn { width: 44px; height: 44px; }
+}
+
 @media (max-width: 700px) {
-  /* Thumb zone on phones, and away from left-aligned text. */
-  .deck { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  .deck { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
   .caption { display: none; }
-  .turn { width: 52px; height: 52px; }
-  /* Playing: the transport takes the bottom edge, record first. */
-  .deck[data-active] { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
-  .transport { flex: 1; width: auto; padding-left: 10px; }
+  .turn { width: 48px; height: 48px; }
+  .deck[data-active] { gap: 12px; padding-inline: 14px 8px; }
+  .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; font-size: 13px; line-height: 1.2; }
+  .deck[data-active] .turn { width: 48px; height: 48px; }
   .meter { display: none; }
   .card { right: 12px; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vinyl { animation: none; }
+  .vinyl img { animation: none; }
   .transport, .card { animation: none; }
 }
