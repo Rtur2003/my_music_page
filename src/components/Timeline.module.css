@@ -3,8 +3,8 @@
   z-index: 3;
   left: var(--gutter);
   right: var(--gutter);
-  bottom: calc(22px + var(--dock, 0px));
-  transition: bottom 0.6s var(--ease-out-expo);
+  /* The player's bar has its room below, whether it is there or not: nothing moves on play. */
+  bottom: 84px;
 }
 
 /* The plot: marks grow from one baseline; year lines are hairlines below everything. */
@@ -83,7 +83,7 @@
 .key { margin-top: 5px; font-size: 12px; line-height: 18px; text-align: right; color: var(--color-text-muted); pointer-events: none; }
 
 @media (max-width: 800px) {
-  .timeline { bottom: calc(16px + env(safe-area-inset-bottom) + var(--dock, 0px)); }
+  .timeline { bottom: calc(74px + env(safe-area-inset-bottom)); }
   .plot { height: 44px; margin-bottom: 26px; }
   .mark { width: 2px; margin-left: -1px; }
   .mark[data-chosen]::before { left: 0.5px; height: 56px; }
@@ -91,11 +91,11 @@
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  .timeline { bottom: calc(8px + var(--dock, 0px)); }
+  .timeline { bottom: 74px; }
   .plot { height: 36px; margin-bottom: 24px; }
   .key { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mark, .timeline { transition: none; }
+  .mark { transition: none; }
 }

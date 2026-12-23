@@ -1,14 +1,36 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './Timeline.module.css';
 
 // Every release on one time axis: a mark per record at its release date, its height the
 // number of tracks. It is the slider of the crate above: pull along it, or use the arrow
 // keys, and the hand in the crate goes to that record. Enter plays it.
-const DAY = 86400000;
+const APART = [3, 4.5]; // pixels from one mark to the next, at least: narrow and wide
+
+// Moves neighbours in a crowded month apart, evenly to both sides, and leaves the others alone.
+function spread(places, apart, width) {
+  const groups = [];
+  places.forEach((place, i) => {
+    let group = { sum: place - i * apart, count: 1 };
+    while (groups.length && groups.at(-1).sum / groups.at(-1).count > group.sum / group.count) {
+      const before = groups.pop();
+      group = { sum: before.sum + group.sum, count: before.count + group.count };
+    }
+    groups.push(group);
+  });
+  const last = width - (places.length - 1) * apart;
+  return groups.flatMap(({ sum, count }) => Array(count).fill(sum / count)).map((base, i) => Math.min(base, last) + i * apart);
+}
 
 export default function Timeline({ releases, chosen, current, playing, onSeek, onPlay, en }) {
   const plotRef = useRef(null);
   const [hovered, setHovered] = useState(null);
+  const [width, setWidth] = useState(1200);
+  useEffect(() => {
+    if (!plotRef.current) return undefined;
+    const sizer = new ResizeObserver(([entry]) => setWidth(Math.max(Math.round(entry.contentRect.width), 200)));
+    sizer.observe(plotRef.current);
+    return () => sizer.disconnect();
+  }, []);
 
   const model = useMemo(() => {
     // Turned round before sorting, so records of one day keep the crate's order too.
@@ -23,21 +45,16 @@ export default function Timeline({ releases, chosen, current, playing, onSeek, o
     const start = Date.UTC(firstYear, 0, 1);
     const end = Date.UTC(lastYear + 1, 0, 1);
     const maxTracks = Math.max(...dated.map((d) => d.release.tracks ?? 1), 2);
-    let previous = -Infinity;
-    const marks = dated.map((d) => {
-      // Same-day releases sit side by side instead of on top of each other.
-      const t = d.t - previous < DAY ? previous + DAY * 2 : d.t;
-      previous = t;
-      return {
-        ...d,
-        x: Math.min(((t - start) / (end - start)) * 100, 100),
-        h: ((d.release.tracks ?? 1) - 1) / (maxTracks - 1),
-      };
-    });
+    const places = spread(dated.map(({ t }) => ((t - start) / (end - start)) * width), APART[width < 600 ? 0 : 1], width);
+    const marks = dated.map((d, i) => ({
+      ...d,
+      x: (places[i] / width) * 100,
+      h: ((d.release.tracks ?? 1) - 1) / (maxTracks - 1),
+    }));
     const years = [];
     for (let y = firstYear; y <= lastYear; y++) years.push({ y, x: ((Date.UTC(y, 0, 1) - start) / (end - start)) * 100 });
     return { marks, years };
-  }, [releases]);
+  }, [releases, width]);
 
   if (!model) return null;
   const { marks, years } = model;
