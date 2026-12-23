@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Mesh, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
+  BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
   SpotLight, Vector2, Vector3,
 } from 'three';
 import * as engine from '../player/engine';
@@ -14,6 +14,7 @@ import {
 
 const DEG = Math.PI / 180;
 const RINGS = 34;
+const SLEEVE_AT = 0.84;
 const FADER = { x: 241.5, y: -72.5, reach: 48 };
 const LEAD_IN = yawForRadius(OUTER + 1);
 const GRAB = 150; // a finger that rests this long means the deck, not the page
@@ -21,12 +22,12 @@ const GRAB = 150; // a finger that rests this long means the deck, not the page
 // Camera: [eye, target, field of view] per moment. One hundred millimetres is one unit.
 const SHOTS = {
   wide: {
-    rest: [[-0.9, 6.9, 8.7], [-1.62, 0.46, -0.62], 31.5],
-    near: [[-1.75, 1.0, 3.35], [-0.72, -0.06, 0], 25],
+    rest: [[-1.13, 7.3, 9.28], [-1.86, 0.4, -0.66], 31.5],
+    near: [[-1.95, 1.16, 3.95], [-0.74, -0.27, 0], 26.5],
   },
   tall: {
-    rest: [[0.2, 10.5, 12.6], [0.45, 0.12, -0.2], 30],
-    near: [[-0.9, 1.5, 4.4], [0, -0.42, 0], 26],
+    rest: [[0.24, 11.5, 13.8], [0.5, 0.1, -0.2], 30],
+    near: [[-1.4, 2.5, 5.7], [-0.44, -0.6, 0], 27.5],
   },
 };
 
@@ -40,9 +41,9 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   const dots = platter.children.find((child) => child.isInstancedMesh);
   const vinyl = vinylMaterial(vinylMesh.matrix);
   vinylMesh.material = vinyl.material;
-  labelMesh.material = new MeshStandardMaterial({ name: 'label', color: '#e9e8e4', roughness: 0.68 });
-  for (const name of ['plinth', 'platter', 'alu']) materials[name].envMapIntensity = 1.1;
-  Object.assign(materials.chrome, { envMapIntensity: 1.8, roughness: 0.15 });
+  // Uncoated paper: next to no shine, or the print would fade when seen from low down.
+  labelMesh.material = new MeshPhysicalMaterial({ name: 'label', color: '#e9e8e4', roughness: 0.9, specularIntensity: 0.15 });
+  materials.chrome.roughness = 0.15;
 
   const stage = await createStage(canvas, {
     exposure: 1.32,
@@ -64,7 +65,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   scene.add(model);
 
   scene.add(lightPool({
-    radius: 6.6, color: '#202024', at: [0.3, -1.32, -0.4], softness: 13,
+    radius: 6.2, color: '#141417', at: [0.4, -1.32, -0.3], softness: 13,
     draw: (ctx) => ctx.fillRect(-2.06, -1.32, 4.45, 3.44),
   }));
 
@@ -72,21 +73,17 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
   const cover = new MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.42 });
   const sleeve = new Mesh(new BoxGeometry(3.15, 3.15, 0.045), [card, card, card, card, cover, card]);
   sleeve.castShadow = sleeve.receiveShadow = true;
-  sleeve.position.set(-0.2, 1.22, -2.72);
+  // It leans on a rest that the deck hides from every shot.
+  sleeve.position.set(-0.05, SLEEVE_AT, -2.62);
   sleeve.rotation.set(-0.2, 0.05, 0.012, 'YXZ');
   scene.add(sleeve);
-  // What the sleeve stands on: a low black cabinet behind the deck.
-  const stand = new Mesh(new BoxGeometry(4.6, 0.98, 0.9), new MeshStandardMaterial({ color: '#0e0e0f', roughness: 0.5 }));
-  stand.position.set(0.2, -0.83, -2.72);
-  stand.castShadow = stand.receiveShadow = true;
-  scene.add(stand);
 
   // Red means sound: the strobe wakes with the music, and so does the stylus lamp.
-  const strobe = new PointLight('#ff4b2b', 0, 1.6, 1.8);
+  const strobe = new PointLight('#ff4b2b', 0, 1.9, 1.7);
   strobe.position.set(-1.36, 0.16, 0.92);
-  const lamp = new SpotLight('#ffe3b8', 0, 4, 0.55, 0.7, 1.4);
-  lamp.position.set(0.9, 0.62, 1.7);
-  lamp.target.position.set(0.75, 0.2, 0.3);
+  const lamp = new SpotLight('#ffe3b8', 0, 4, 0.5, 0.8, 1.4);
+  lamp.position.set(0.84, 0.42, 1.72);
+  lamp.target.position.set(0.8, 0.25, 0.9);
   scene.add(strobe, lamp, lamp.target);
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -163,7 +160,7 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     const inGroove = position.lift < 0.05 && overRecord(position.yaw);
     const wobble = inGroove ? Math.sin(recordAngle * DEG) : 0;
     arm.rotation.y = position.yaw + wobble * 0.0007;
-    armPitch.rotation.x = -position.lift * 0.042 + wobble * 0.0005;
+    armPitch.rotation.x = -position.lift * 0.056 + wobble * 0.0005;
     lift.position.y = position.lift * 0.012;
     cueLever.quaternion.copy(leverRest).multiply(lean.setFromAxisAngle(sideways, position.lift * 0.42));
     const armMoved = Math.abs(position.yaw - before.yaw) > 1e-5 || Math.abs(position.lift - before.lift) > 1e-4;
@@ -184,11 +181,13 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
     const bass = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
     beat = still ? 0 : Math.max(bass * bass, beat * 0.86);
     onBeat?.(beat);
-    strobe.intensity = glow * 0.55;
-    lamp.intensity = glow * 5 + smooth(0.4, 0.8, scrollShown) * (1 - glow) * 1.6;
+    strobe.intensity = glow * 1.5;
+    const lit = Math.max(glow, smooth(0.4, 0.8, scrollShown) * 0.45);
+    lamp.intensity = lit * 6;
+    vinyl.setLamp(lit);
     materials.lens.emissiveIntensity = 0.12 + glow * 2.4;
     materials.led33.emissiveIntensity = glow * 3;
-    materials.lamp.emissiveIntensity = Math.min(1, lamp.intensity) * 3;
+    materials.lamp.emissiveIntensity = lit * 3.2;
 
     frameCamera(dt);
     const settling = Math.abs(scroll - scrollShown) > 0.0004;
@@ -198,10 +197,12 @@ export async function createDeck(canvas, { onTap, onDrop, onPark, onBeat, onLost
 
   function frameCamera(dt) {
     // Upright screens have no room beside the title for the sleeve.
-    sleeve.visible = stand.visible = camera.aspect > 0.95;
+    sleeve.visible = camera.aspect > 0.95;
     scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
     const { rest, near } = camera.aspect > 0.95 ? SHOTS.wide : SHOTS.tall;
     const t = still ? 0 : smooth(0.05, 0.92, scrollShown);
+    // Up close the title stands in the caption: the sleeve sinks until its own is out of view.
+    sleeve.position.y = SLEEVE_AT - t * 0.62;
     // The close-up follows the stylus, wherever the arm has carried it.
     const { eye, target, stylus } = look;
     nodes.armPitch.updateWorldMatrix(true, false);

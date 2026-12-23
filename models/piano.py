@@ -105,7 +105,7 @@ k.add('keybed', k.slab([(-W + 2, -4), (W - 2, -4), (W - 2, 640), (-W + 2, 640)],
 k.add('keySlip', k.slab(k.rrect(1478, 20, 6, seg=4, cy=-9), 655, 716, 5, 4), M['lacquer'], piano, sharp=30, weighted=True)
 for s in (-1, 1):
     k.add(f'keyBlock{s}', k.slab(k.rrect(121, 166, 9, seg=5, cx=s * 676.5, cy=76), 655, 748, 6, 4), M['lacquer'], piano, sharp=30, weighted=True)
-    k.add(f'blockScrew{s}', k.lathe(k.soft([(0, 747), (7, 747), (7, 750.6), (5.6, 751.6), (0, 751.6)], 0.5), 32), M['brass'], piano, (s * 676.5, 40, 0))
+
 
 # Side profile of the fallboard: a hollow curve that turns up behind the keys.
 fall = k.smooth_path([(0, 158, 744), (0, 166, 770), (0, 184, 806), (0, 200, 842), (0, 206, 876)], 6)
@@ -213,7 +213,7 @@ k.add('castRib', k.sweep(rib, 5.5, 12), M['plate'], piano)
 # The tenor strings end on a lower web that passes under the bass strings.
 web = [string(n)[1] for n in range(38, 20, -1)]
 web_loop = [(p.x + 26, p.y - 26) for p in web] + [(p.x - 30, p.y + 46) for p in reversed(web)]
-k.add('tenorWeb', k.slab(web_loop, 866, 892, 6), M['plate'], piano, sharp=34, weighted=True)
+k.add('tenorWeb', k.slab(web_loop, 866, 892, 3), M['plate'], piano, sharp=34, weighted=True)
 
 
 def strut(name, a, b, front=250, height=66, width=23):
@@ -221,8 +221,8 @@ def strut(name, a, b, front=250, height=66, width=23):
     a, b = Vector(a), Vector(b)
     length = (b - a).length
     end = min(180, length * 0.5)                      # the slope down to the rim; shorter on the treble ribs
-    side = [(-front, 0), (length + 24, 0), (length + 24, 7), (length - end * 0.2, 18), (length - end, height * 0.84), (max(length * 0.55, 40) if length > 420 else length * 0.32, height),
-            (min(110, length * 0.2), height), (0, height * 0.96), (-36, height * 0.7), (-90, 32), (-front + 40, 20), (-front, 10)]
+    side = [(-front, 0), (length + 24, 0), (length + 24, 12.5), (length - end * 0.2, 20), (length - end, height * 0.84), (max(length * 0.55, 40) if length > 420 else length * 0.32, height),
+            (min(110, length * 0.2), height), (0, height * 0.96), (-36, height * 0.7), (-90, 32), (-front + 40, 20), (-front, 12.5)]
     bm = k.slab(k.fillet(side, [2, 2, 3, 30, 60, 90, 60, 24, 40, 50, 30, 4], 5), -width / 2, width / 2, 5.5, 3)
     d = (b - a).normalized()
     bmesh.ops.transform(bm, matrix=Matrix(((d.x, 0, d.y, a.x), (d.y, 0, -d.x, a.y), (0, 1, 0, PLATE - 4), (0, 0, 0, 1))), verts=bm.verts)
@@ -422,12 +422,20 @@ for i, y in enumerate((760, 1480, 2160)):
 
 reach = 1300.0
 top_at = Vector((-W - 2 + reach * math.cos(math.radians(LID_ANGLE)), 905, RIM_TOP + 2 + reach * math.sin(math.radians(LID_ANGLE))))
-foot_at = Vector((716, 905, 968))
+# The prop swings on a pin between two cheeks that are screwed to the inside of the rim.
+rim_in = max(p[0] for p in rim_path if abs(p[1] - 905) < 60) - 46
+foot_at = Vector((rim_in - 17, 905, 976))
 axis = (top_at - foot_at).normalized()
-k.add('lidProp', k.sweep([foot_at, foot_at + axis * 40, foot_at + axis * 120, top_at - axis * 60, top_at - axis * 4], lambda t: 9.5 if 0.1 < t < 0.9 else 7.5, 20), M['lacquer'], piano)
-k.add('propFerrule', k.sweep([top_at - axis * 34, top_at + axis * 1], 10.5, 20), M['brass'], piano)
-k.add('propFoot', k.sweep([foot_at - axis * 6, foot_at + axis * 30], 12.5, 20), M['brass'], piano)
-k.add('propCup', k.lathe(k.soft([(0, 0), (22, 0), (22, 4), (15, 6), (13, 12), (0, 12)], 1), 32), M['brass'], piano, tuple(top_at), (0, 180 - LID_ANGLE, 0))
+length = (top_at - foot_at).length
+prop = [foot_at + axis * length * t for t in (0.0, 0.03, 0.06, 0.12, 0.3, 0.5, 0.7, 0.88, 0.95, 0.97)]
+k.add('lidProp', k.sweep(prop, lambda t: 9 + 7.5 * math.sin(math.pi * min(max(t * 1.02, 0.03), 0.97)) ** 0.6, 24), M['lacquer'], piano)
+k.add('propFerrule', k.sweep([top_at - axis * 46, top_at + axis * 1], 11.5, 24), M['brass'], piano)
+k.add('propFoot', k.sweep([foot_at - axis * 9, foot_at + axis * 44], 11.5, 24), M['brass'], piano)
+k.add('propCup', k.lathe(k.soft([(0, 0), (26, 0), (26, 4), (17, 6), (15, 13), (0, 13)], 1), 36), M['brass'], piano, tuple(top_at), (0, 180 - LID_ANGLE, 0))
+k.add('propPlate', k.slab(k.rrect(5, 74, 2, seg=3, cx=rim_in - 2.5, cy=905), 936, 992, 1), M['brass'], piano, sharp=30, weighted=True)
+for s in (-1, 1):
+    k.add(f'propCheek{s}', k.slab(k.rrect(32, 5, 2, seg=3, cx=rim_in - 18, cy=905 + s * 16), 956, 992, 1.4), M['brass'], piano, sharp=30, weighted=True)
+k.add('propPin', k.sweep([foot_at + Vector((0, -21, 0)), foot_at + Vector((0, 21, 0))], 4.5, 16), M['steel'], piano)
 
 # ---- Legs, casters, lyre ------------------------------------------------------------------------
 def leg(name, x, y, turn):

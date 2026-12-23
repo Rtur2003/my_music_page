@@ -1,15 +1,16 @@
 /* ---- The record that follows the page ---- */
 .deck {
   position: fixed;
-  left: max(20px, env(safe-area-inset-left));
+  right: max(20px, env(safe-area-inset-right));
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 80;
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
   gap: 12px;
   opacity: 0;
   transform: translateY(24px) scale(0.9);
-  transform-origin: left bottom;
+  transform-origin: right bottom;
   pointer-events: none;
   transition: opacity 0.5s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
 }
@@ -26,6 +27,7 @@
   left: 0;
   right: 0;
   bottom: 0;
+  flex-direction: row;
   gap: 16px;
   padding: 6px var(--gutter) calc(6px + env(safe-area-inset-bottom));
   background: var(--color-bg-raised);
@@ -78,7 +80,7 @@
 /* The record alone fits the page margin; its title shows on demand. */
 .caption {
   opacity: 0;
-  translate: -8px 0;
+  translate: 8px 0;
   pointer-events: none;
   transition: opacity 0.3s ease, translate 0.4s var(--ease-out-expo);
   display: inline-flex;
@@ -229,13 +231,12 @@
 
 /* Narrow margins: a smaller record still clears the text column. */
 @media (min-width: 701px) and (max-width: 1360px) {
-  .deck:not([data-active]) { left: 10px; bottom: 14px; }
+  .deck:not([data-active]) { right: 10px; bottom: 14px; }
   .turn { width: 44px; height: 44px; }
 }
 
 @media (max-width: 700px) {
-  /* Thumb zone on phones, and away from left-aligned text. */
-  .deck { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  .deck { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
   .caption { display: none; }
   .turn { width: 48px; height: 48px; }
   .deck[data-active] { gap: 12px; padding-inline: 14px 8px; }

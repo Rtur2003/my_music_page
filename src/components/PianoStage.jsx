@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Keyboard } from 'lucide-react';
 import * as sampler from '../player/piano';
 import { supports3D, whenIdle } from '../three/whenIdle';
 import { keyForCode, noteName, shiftOctave } from '../three/keyboard';
@@ -13,7 +13,14 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
   const pianoRef = useRef(null);
   const [typing, setTyping] = useState(false);
   const [note, setNote] = useState(null);
+  const [octave, setOctave] = useState(0);
+  const octaveRef = useRef(0);
 
+  const shift = (by) => {
+    octaveRef.current = shiftOctave(octaveRef.current, by);
+    pianoRef.current?.slideTo(octaveRef.current);
+    setOctave(octaveRef.current);
+  };
   const press = (key, velocity) => {
     sampler.press(key, velocity);
     pianoRef.current?.strike(key);
@@ -23,9 +30,9 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
     sampler.release(key);
     pianoRef.current?.lift(key);
   };
-  const hands = useRef({ press, release });
+  const hands = useRef({ press, release, shift });
   useEffect(() => {
-    hands.current = { press, release };
+    hands.current = { press, release, shift };
   });
 
   useEffect(() => {
@@ -53,11 +60,14 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
         });
         if (gone) return piano.dispose();
         pianoRef.current = piano;
+        piano.slideTo(octaveRef.current);
         piano.scrollTo(Math.max(progress, 0));
         await piano.ready();
         if (!gone && !lost) onReady();
-      } catch {
-        if (!gone) onFail();
+      } catch (error) {
+        if (gone) return;
+        console.warn('piano', error);
+        onFail();
       }
     };
     // Two screens ahead is early enough to be ready, and late enough not to cost the first load.
@@ -109,7 +119,6 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
   useEffect(() => {
     if (!typing) return undefined;
     sampler.prepare();
-    let octave = 0;
     let seen = true;
     const down = new Map();
     const watcher = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; }, { threshold: 0.3 });
@@ -121,8 +130,8 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
         return setTyping(false);
       }
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return undefined;
-      if (event.code === 'KeyZ' || event.code === 'KeyX') octave = shiftOctave(octave, event.code === 'KeyX' ? 1 : -1);
-      const key = keyForCode(event.code, octave);
+      if (event.code === 'KeyZ' || event.code === 'KeyX') hands.current.shift(event.code === 'KeyX' ? 1 : -1);
+      const key = keyForCode(event.code, octaveRef.current);
       if (key === null) return undefined;
       event.preventDefault();
       if (!down.has(event.code)) {
@@ -165,6 +174,14 @@ export default function PianoStage({ rootRef, lang, onReady, onFail, onLost }) {
             {en ? 'Click the keys, or play from your keyboard.' : 'Tuşlara tıkla ya da klavyenden çal.'}
           </span>
         </p>
+        <div className={styles.octaves} role="group" aria-label={en ? 'Octave' : 'Oktav'}>
+          <button type="button" onClick={() => shift(-1)} disabled={octave === -3} aria-label={en ? 'One octave down' : 'Bir oktav aşağı'}>
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => shift(1)} disabled={octave === 3} aria-label={en ? 'One octave up' : 'Bir oktav yukarı'}>
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </div>
         <button type="button" className={styles.typing} aria-pressed={typing} onClick={() => setTyping((on) => !on)}>
           <Keyboard size={18} aria-hidden="true" />
           {typing ? (en ? 'Keyboard is on' : 'Klavye açık') : (en ? 'Play with the keyboard' : 'Klavyeyle çal')}

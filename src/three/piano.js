@@ -7,23 +7,25 @@ import modelUrl from './models/piano.glb.gz?url';
 import shadeUrl from './models/piano-ao.webp?url';
 import { shadeTexture } from './artwork';
 import { isBlack, keyAt } from './keyboard';
+import { grain } from './grain';
 import { catalogue, createStage, lightPool, loadModel, shade, smooth } from './stage';
 
 const SCALE = 0.25; // one unit is 400 mm of piano
 const TRAVEL = 0.043; // a pressed key turns 2.5 degrees about its balance point
 const LIFTED = 0.1; // dampers rise 4 mm
+const OCTAVE = 0.411; // seven white keys, side by side
 
 // The camera's walk: the audience's side, over the strings, down to the keyboard.
 const PATHS = {
   wide: {
     fov: [27, 31],
-    eye: [[11.6, 5.2, 5.2], [8.8, 6.7, 2.4], [3.2, 6.2, 2.6], [0, 4.75, 2.55]],
-    target: [[-2.3, 2.35, -2.2], [0, 2.3, -2.5], [-0.1, 2.2, -1.6], [0, 1.82, -0.5]],
+    eye: [[12.1, 5.2, 5.5], [9.7, 7.1, 2.9], [3.5, 6.6, 3.1], [0, 4.75, 2.6]],
+    target: [[-2.3, 2.2, -2.2], [0, 2.2, -2.5], [-0.1, 2.1, -1.6], [0, 1.82, -0.5]],
   },
   tall: {
-    fov: [38, 30],
-    eye: [[13.4, 7, 9.2], [9.2, 8, 3.8], [3, 6.6, 3], [0, 4.6, 1.75]],
-    target: [[-0.35, 3.75, -2.2], [0, 2.6, -2.4], [0, 2.2, -1.2], [0, 1.62, -0.42]],
+    fov: [40.5, 28],
+    eye: [[13.4, 7, 9.2], [9.2, 8, 3.8], [3, 6.6, 3], [0, 4.28, 1.02]],
+    target: [[-0.3, 3.95, -2.25], [0, 2.6, -2.4], [0, 2.2, -1.2], [0, 1.72, -0.36]],
   },
 };
 for (const path of Object.values(PATHS)) {
@@ -88,8 +90,14 @@ function lidMirror(lid, size) {
         uniform sampler2D tDiffuse;
         varying vec4 vUvw;
         void main() {
-          vec4 seen = texture2DProj(tDiffuse, vUvw);
-          gl_FragColor = vec4(seen.rgb * seen.a * 0.26, 0.0);
+          // Polished by hand, not glass: a few samples side by side take the edge off.
+          vec2 at = vUvw.xy / vUvw.w;
+          vec4 seen = texture2D(tDiffuse, at) * 0.28;
+          for (int i = 0; i < 6; i++) {
+            float turn = float(i) * 1.0472 + 0.4;
+            seen += texture2D(tDiffuse, at + vec2(cos(turn), sin(turn)) * 0.0021) * 0.12;
+          }
+          gl_FragColor = vec4(seen.rgb * seen.a * 0.24, 0.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -119,27 +127,46 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
     onLost,
     update,
     softboxes: [
-      [[-6, 12, -8], [12, 7], 5.5],
+      [[-6, 12, -8], [15, 2.6], 8.5],
       [[13, 9, 2], [3, 10], 4, '#fff1df'],
-      [[2, 15, 5], [14, 5], 2.4],
+      [[2, 15, 5], [14, 3], 2.4],
       [[-13, 6, 8], [3, 9], 2.2, '#e4edff'],
-      [[0, 4.6, 17], [30, 1.5], 1.5],
+      [[10.1, 4.6, 13.6], [30, 1.6], 2.6], // faces the fallboard once the studio has turned
+      [[-9, 6, -15], [16, 1.4], 7, '#e4edff'],
     ],
     key: { at: [4.5, 11, 4], power: 1.9, reach: 6.4 },
   });
   const { scene, camera, sun } = stage;
   sun.target.position.set(0, 1.6, -3.2);
+
+  scene.add(model, lightPool({ radius: 10, color: '#18181b', at: [0, 0, -3], softness: 14, draw: footprint }));
+  // A material's own reflection strength only counts when it holds the map itself.
+  const reflect = (material, envMapIntensity) => Object.assign(material, {
+    envMap: scene.environment,
+    envMapIntensity,
+    envMapRotation: scene.environmentRotation,
+  });
+  reflect(materials.brass, 1);
+  reflect(materials.lacquer, 1);
+  reflect(materials.plate, 0.85);
+  materials.plate.color.set('#a0621a');
+  materials.plate.roughness = 0.4;
+  materials.ivory.color.set('#ffffff');
+  materials.felt.color.set('#4d0f10');
+  Object.assign(materials.spruce, { roughness: 0.6, clearcoat: 0.12 });
+  materials.spruce.color.set('#cf9447');
+  materials.maple.color.set('#a5672e');
+  // The case above keeps the studio's light off the lyre.
+  const shaded = reflect(materials.lacquer.clone(), 0.04);
+  nodes.lyre.traverse((node) => {
+    if (node.material === materials.lacquer) node.material = shaded;
+  });
   // Baked before scaling: the map is laid out in the model's own units.
   shade(model, contact, { left: -7.85, right: 7.85, near: -3.3, far: -27.4 }, ['plate', 'spruce', 'maple']);
   model.scale.setScalar(SCALE);
-  scene.add(model, lightPool({ radius: 10.5, color: '#26262a', at: [0, 0, -3.2], softness: 14, draw: footprint }));
-  for (const name of ['plate', 'brass']) materials[name].envMapIntensity = 1.15;
-  materials.lacquer.envMapIntensity = 0.68;
-  materials.plate.color.set('#c48a35');
-  materials.plate.roughness = 0.31;
-  materials.ivory.color.set('#ffffff');
-  materials.ivory.envMapIntensity = 1.35;
-  materials.felt.color.set('#4d0f10');
+  model.traverse((node) => {
+    if (node.isMesh && ['plate', 'spruce'].includes(node.material.name)) grain(node.material, node.material.name);
+  });
 
   // ---- Keys become one instanced mesh per shape, so 88 of them cost a dozen draws.
   const { keys } = nodes;
@@ -198,6 +225,8 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
   const target = new Vector3();
   let scroll = 0;
   let shown = 0;
+  let octave = 0;
+  let slid = 0;
 
   function update(dt) {
     const playing = engine.readKeys(heard);
@@ -229,7 +258,15 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
     const t = smooth(0.04, 0.96, shown);
     path.eye.getPoint(t, eye);
     path.target.getPoint(t, target);
-    const fit = wide ? Math.max(1, 1.6 / camera.aspect) : 1;
+    // Small screens sit closer, on part of the keyboard, and slide along it by octaves.
+    const small = !wide || canvas.clientWidth < 1000;
+    const seated = smooth(0.8, 1, t);
+    slid += (octave - slid) * (still ? 1 : 1 - Math.exp(-dt * 9));
+    if (small) {
+      eye.x += slid * OCTAVE * seated;
+      target.x += slid * OCTAVE * seated;
+    }
+    const fit = wide ? Math.max(1, 1.6 / camera.aspect) * (small ? 1 - 0.45 * seated : 1) : 1;
     camera.position.copy(eye).sub(target).multiplyScalar(fit).add(target);
     camera.lookAt(target);
     const fov = path.fov[0] + (path.fov[1] - path.fov[0]) * t;
@@ -237,9 +274,13 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+    // At the keyboard the studio stands square to the player, so both sides shine alike.
+    scene.environmentRotation.y = smooth(0.55, 1, t) * -0.64;
+    materials.lacquer.envMapIntensity = 1 - smooth(0.55, 1, t) * 0.55;
+    materials.brass.envMapIntensity = wide ? 1 : 1 + seated * 2.5;
     // Seen from the keyboard the lid's underside is out of view: skip its second render.
     if (mirrored) mirrored.visible = t < 0.93;
-    return playing || moved || held.size > 0 || Math.abs(scroll - shown) > 0.0004;
+    return playing || moved || held.size > 0 || Math.abs(scroll - shown) > 0.0004 || Math.abs(octave - slid) > 0.002;
   }
 
   const strike = (key) => {
@@ -309,6 +350,10 @@ export async function createPiano(canvas, { onPress, onRelease, onLost, mirror =
     lift,
     scrollTo(progress) {
       scroll = progress;
+      stage.invalidate();
+    },
+    slideTo(next) {
+      octave = next;
       stage.invalidate();
     },
     ready: () => stage.ready(mirrored ? [mirrored.getRenderTarget()] : []),

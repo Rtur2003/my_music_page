@@ -9,8 +9,10 @@ varying vec3 vRecord;
 varying vec3 vFromSpindle;
 uniform float uTracks;
 uniform float uLive;
+uniform float uLamp;
 uniform sampler2D uBands;
 float groove = 0.0;
+float cutting = 0.5;
 vec3 radial = vec3(0.0);
 float hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 float wander(float x) { float i = floor(x); float f = fract(x); return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
@@ -20,7 +22,7 @@ vec3 grooveRadiance(vec3 viewDir, vec3 n, float rough) {
     float lean = (float(i) - 4.0) / 4.0 * 0.82;
     sum += getIBLRadiance(viewDir, normalize(n * cos(lean) + radial * sin(lean)), rough);
   }
-  return mix(getIBLRadiance(viewDir, n, 0.12), sum / 9.0 * 1.5, groove);
+  return mix(getIBLRadiance(viewDir, n, 0.12), sum / 9.0 * (0.12 + cutting * 1.7), groove);
 }
 `;
 
@@ -36,16 +38,27 @@ const SURFACE = /* glsl */ `
   float gap = 1.0 - smoothstep(0.004, 0.0075 + across, abs(track - floor(track + 0.5)) / uTracks * 0.838);
   if (track < 0.5 || track > uTracks - 0.5) gap = 0.0;
   groove = cut * (1.0 - gap * 0.92);
+  // The run-out: a few turns of a single groove across the smooth lacquer beside the label.
+  float turn = abs(fract((r - 0.528) / 0.0245) - 0.5) * 0.0245;
+  float runout = step(0.53, r) * step(r, 0.618) * (1.0 - smoothstep(0.0, across * 1.1 + 0.0006, turn));
+  groove = max(groove, runout * min(1.0, 0.0016 / across));
   // Loud passages are cut wider: slow and fast variation along the radius, faded before it aliases.
-  float cutting = wander(r * 34.0) * 0.5
-    + wander(r * 210.0) * 0.3 * (1.0 - smoothstep(0.2, 0.7, across * 210.0))
-    + wander(r * 900.0) * 0.4 * (1.0 - smoothstep(0.2, 0.7, across * 900.0));
+  cutting = wander(r * 34.0) * 0.2
+    + mix(0.5, wander(r * 96.0), 1.0 - smoothstep(0.35, 1.0, across * 96.0)) * 0.24
+    + mix(0.5, wander(r * 260.0), 1.0 - smoothstep(0.45, 1.3, across * 260.0)) * 0.36
+    + mix(0.5, wander(r * 900.0), 1.0 - smoothstep(0.35, 1.0, across * 900.0)) * 0.2;
   roughnessFactor = mix(0.16, 0.27 + cutting * 0.16, groove);
   diffuseColor.rgb *= mix(1.0, 0.75 + cutting * 0.6, groove);
 }
 `;
 
 const GLOW = /* glsl */ `
+if (uLamp > 0.001) {
+  // The stylus lamp rakes across the grooves from the front edge.
+  vec2 away = (vFromSpindle.xz - vec2(0.84, 1.2)) / vec2(0.34, 0.5);
+  float fine = 0.7 + 0.6 * wander(length(vRecord.xz) * 210.0);
+  totalEmissiveRadiance += vec3(1.0, 0.84, 0.62) * exp(-dot(away, away) * 2.2) * 0.085 * uLamp * fine * (0.35 + 0.65 * groove);
+}
 if (uLive > 0.001) {
   float r = length(vRecord.xz);
   float ring = clamp((1.455 - r) / 0.83, 0.0, 0.9999) * 34.0;
@@ -68,9 +81,10 @@ export function vinylMaterial(meshMatrix) {
     uRecord: { value: meshMatrix },
     uTracks: { value: 1 },
     uLive: { value: 0 },
+    uLamp: { value: 0 },
     uBands: { value: bands },
   };
-  const material = new MeshStandardMaterial({ name: 'vinyl', color: '#0a0a0c', roughness: 0.3, envMapIntensity: 1 });
+  const material = new MeshStandardMaterial({ name: 'vinyl', color: '#0a0a0c', roughness: 0.3 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -84,6 +98,7 @@ export function vinylMaterial(meshMatrix) {
   };
   return {
     material,
+    setLamp: (strength) => { uniforms.uLamp.value = strength; },
     setTracks: (count) => { uniforms.uTracks.value = Math.min(Math.max(count || 1, 1), 24); },
     setBands: (levels, strength) => {
       bands.image.data.set(levels);

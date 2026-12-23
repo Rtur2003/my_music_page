@@ -172,21 +172,23 @@ export default function Hero() {
             ? 'Film and game music reworked for piano and orchestra, and pieces of my own.'
             : 'Piyano ve orkestra için yeniden düzenlenmiş film ve oyun müzikleri, bir de kendi parçalarım.'}
         </p>
-        <button
-          type="button"
-          className={styles.listen}
-          onClick={() => play(latest)}
-          title={latest.title}
-          aria-pressed={latestPlaying}
-        >
-          {latestPlaying ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-          <span className={styles.listenKicker}>{english ? `New ${latestKind}` : `Yeni ${latestKind}`}</span>
-          <span className={styles.listenTitle}>{latest.title}</span>
-        </button>
-        <a className={styles.explore} href="#project-list">
-          {english ? 'Selected recordings' : 'Seçili kayıtlar'}
-          <ArrowDown size={19} aria-hidden="true" />
-        </a>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.listen}
+            onClick={() => play(latest)}
+            title={latest.title}
+            aria-pressed={latestPlaying}
+          >
+            {latestPlaying ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+            <span className={styles.listenKicker}>{english ? `New ${latestKind}` : `Yeni ${latestKind}`}</span>
+            <span className={styles.listenTitle}>{latest.title}</span>
+          </button>
+          <a className={styles.explore} href="#project-list">
+            {english ? 'Selected recordings' : 'Seçili kayıtlar'}
+            <ArrowDown size={19} aria-hidden="true" />
+          </a>
+        </div>
       </div>
       </div>
     </section>

@@ -25,7 +25,7 @@
 .topline a, .bottomline a, .bottomline button, .cue button { pointer-events: auto; }
 /* The close-up's caption: the record under the needle, and what you can do with it. */
 .cue { position: absolute; z-index: 3; left: var(--gutter); bottom: clamp(100px, 13vh, 130px); display: grid; justify-items: start; gap: 14px; max-width: min(34rem, 44vw); visibility: hidden; opacity: 0; }
-.cue::before { content: ''; position: absolute; z-index: -1; inset: -34vh -50vw -30vh -20vw; background: radial-gradient(closest-side, rgb(11 11 12 / .95) 38%, rgb(11 11 12 / .7) 62%, transparent); pointer-events: none; }
+.cue::before { content: ''; position: absolute; z-index: -1; inset: -20vh -36vw -34vh -40vw; background: radial-gradient(closest-side, rgb(11 11 12 / .97) 52%, rgb(11 11 12 / .72) 72%, transparent); pointer-events: none; }
 .cueState { font-size: 14px; font-weight: 600; }
 .cueTitle { font-family: var(--font-display); font-size: clamp(38px, 4.6vw, 76px); font-weight: 800; font-stretch: 110%; line-height: .95; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
 .cueFacts { font-size: 14px; color: rgb(241 241 239 / .84); font-variant-numeric: tabular-nums; }
@@ -35,7 +35,7 @@
 .topline { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; color: var(--color-text-muted); font-size: 13px; }
 .topline a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--color-text); }
 .topline a:hover { color: var(--color-text-muted); }
-.title { font-family: var(--font-display); font-size: clamp(80px, 12.5vw, 190px); font-weight: 800; font-stretch: calc(108% + var(--beat, 0) * 14%); line-height: .86; letter-spacing: -.045em; margin: 8vh 0 12vh; position: relative; z-index: 2; width: fit-content; pointer-events: none; }
+.title { font-family: var(--font-display); font-size: clamp(80px, 12.5vw, 190px); font-weight: 800; font-stretch: calc(108% + var(--beat, 0) * 14%); line-height: .86; letter-spacing: -.045em; margin: 8vh 0 5vh; position: relative; z-index: 2; width: fit-content; pointer-events: none; }
 .title > span { display: block; }
 /* The full stop keeps time: it swells with the bass of whatever is playing. */
 .period { display: inline-block; color: var(--color-signal); transform: scale(calc(1 + var(--beat, 0) * .55)); transform-origin: 50% 80%; }
@@ -65,9 +65,10 @@
 .recordLabel img { width: auto; height: 50%; object-fit: contain; opacity: .88; }
 .recordLabel span { font-size: clamp(7px, .75vw, 12px); text-align: center; }
 .recordLabel i { width: 8px; height: 8px; margin-top: 8px; background: #17151b; border-radius: 50%; }
-.bottomline { display: flex; align-items: flex-end; gap: 36px; margin-top: auto; position: relative; z-index: 3; }
-.bottomline p { max-width: 28ch; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; margin-right: auto; color: var(--color-text-muted); }
+.bottomline { display: grid; justify-items: start; gap: 26px; margin-top: auto; position: relative; z-index: 3; }
+.bottomline p { max-width: 30ch; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; color: var(--color-text-muted); }
 .bottomline p strong { color: var(--color-text); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 30px; max-width: min(100%, 46vw); }
 .listen, .explore { display: inline-flex; align-items: center; gap: 18px; min-height: 48px; font-size: 14px; }
 .listen { gap: 10px; min-width: 0; max-width: min(100%, 52ch); background: var(--color-text); color: var(--color-bg); border-radius: var(--radius-sm); padding: 12px 24px 12px 20px; white-space: nowrap; font-weight: 600; transition: transform 0.4s var(--ease-out-expo), background-color 0.3s ease; }
 .listen:hover { background: #ffffff; transform: translateY(-2px); }
@@ -92,12 +93,17 @@
   .recordLabel i { margin-top: 3px; width: 5px; height: 5px; }
   /* The transport bar takes the last line's place. */
   :global(html[data-dock]) .explore { display: none; }
-  .bottomline { flex-wrap: wrap; gap: 14px 22px; }
-  .bottomline p { width: 100%; max-width: 30ch; font-size: 16px; margin-bottom: 4px; }
+  .bottomline { gap: 18px; }
+  .bottomline p { font-size: 16px; }
+  .actions { max-width: 100%; gap: 14px 22px; }
   .listen, .explore { font-size: 14px; gap: 10px; }
   .listen { padding: 15px 17px; }
 }
+@media (max-height: 800px) and (min-width: 801px) {
+  .title { font-size: clamp(80px, min(12.5vw, 21vh), 190px); margin: 4vh 0 3vh; }
+  .bottomline { gap: 18px; }
+  .bottomline p { max-width: 42ch; }
+}
 @media (max-height: 650px) and (min-width: 801px) {
-  .title { font-size: min(15vw, 160px); margin: 45px 0 70px; }
   .recordStage { width: min(50vw, 570px); top: 17%; }
 }

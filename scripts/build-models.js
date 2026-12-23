@@ -12,7 +12,7 @@ import { ALL_EXTENSIONS, EXTMeshGPUInstancing, EXTMeshoptCompression } from '@gl
 import { cloneDocument, dedup, joinPrimitives, prune, quantize, reorder, transformPrimitive, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 
-// `moving`: nodes the page animates; each keeps its own transform and merges its children.
+// `moving`: nodes the page animates or lights apart; each keeps its own transform and merges its children.
 // `templates`: Blender source meshes left at the origin.
 const MODELS = {
   turntable: {
@@ -21,7 +21,7 @@ const MODELS = {
     uvs: ['label'],
   },
   piano: {
-    moving: ['keys', 'lid', 'pedal0', 'pedal1', 'pedal2'],
+    moving: ['keys', 'lid', 'lyre', 'pedal0', 'pedal1', 'pedal2'],
     templates: ['string', 'woundString', 'tuningPin', 'agraffe', 'hitchPin', 'damper', 'damperFelt', 'bead'],
     uvs: [],
   },

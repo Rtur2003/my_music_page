@@ -38,8 +38,10 @@ export default function DeckStage({ record, progress, beatTarget, onTap, onDrop,
         if (gone || lost) return;
         deck.scrollTo(progress.current);
         latest.current.onReady(deck);
-      } catch {
-        if (!gone) latest.current.onFail();
+      } catch (error) {
+        if (gone) return;
+        console.warn('turntable', error);
+        latest.current.onFail();
       }
     });
     return () => {

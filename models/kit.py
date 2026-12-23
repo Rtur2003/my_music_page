@@ -174,6 +174,30 @@ def inset(loop, d):
         m = n1 + n2
         m = m / max(m.length_squared / 2, 0.35)
         out.append((b.x + m.x * d, b.y + m.y * d))
+    return untangle(loop, out)
+
+
+def untangle(loop, moved):
+    """A corner tighter than the inset turns inside out, and such an outline is filled wrongly.
+    Gather its vertices where the two neighbouring sides meet; their number stays the same."""
+    n = len(loop)
+    along = [Vector(loop[i]) - Vector(loop[i - 1]) for i in range(n)]
+    flipped = [(Vector(moved[i]) - Vector(moved[i - 1])).dot(along[i]) < 0 for i in range(n)]
+    if not any(flipped) or all(flipped):
+        return moved
+    out = list(moved)
+    for first in range(n):
+        if not flipped[first] or flipped[first - 1]:
+            continue
+        last = first
+        while flipped[(last + 1) % n]:
+            last += 1
+        p, u = Vector(moved[first - 1]), along[first - 1].normalized()
+        q, v = Vector(moved[last % n]), along[(last + 1) % n].normalized()
+        cross = u.x * v.y - u.y * v.x
+        at = (p + q) / 2 if abs(cross) < 1e-3 else p + u * (((q - p).x * v.y - (q - p).y * v.x) / cross)
+        for i in range(first - 1, last + 1):
+            out[i % n] = (at.x, at.y)
     return out
 
 

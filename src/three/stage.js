@@ -44,7 +44,16 @@ async function studioLight(renderer, boxes) {
   const shell = new Mesh(new BoxGeometry(40, 40, 40), new MeshBasicMaterial({ color: '#1d1d20', side: BackSide }));
   room.add(shell);
   for (const [at, [width, height], power, tint = '#ffffff'] of boxes) {
-    const box = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ color: new Color(tint).multiplyScalar(power) }));
+    // Brightest in the middle, like cloth in front of a lamp: no hard edges in the lacquer.
+    const sheet = new PlaneGeometry(width, height, 12, 12);
+    const spots = sheet.attributes.uv.array;
+    const shades = new Float32Array(sheet.attributes.position.count * 3);
+    for (let i = 0; i < shades.length / 3; i++) {
+      const [u, v] = [spots[i * 2] * 2 - 1, spots[i * 2 + 1] * 2 - 1];
+      shades.fill(0.05 + 0.95 * ((1 - u * u) * (1 - v * v)) ** 0.7, i * 3, i * 3 + 3);
+    }
+    sheet.setAttribute('color', new BufferAttribute(shades, 3));
+    const box = new Mesh(sheet, new MeshBasicMaterial({ color: new Color(tint).multiplyScalar(power * 1.6), vertexColors: true }));
     box.position.set(...at);
     box.lookAt(0, 0, 0);
     room.add(box);
@@ -238,7 +247,7 @@ export function lightPool({ radius, color, at, softness, draw }) {
   });
   const mesh = new Mesh(
     new CircleGeometry(radius, 72),
-    new MeshStandardMaterial({ color, map, aoMap: map, alphaMap, roughness: 0.92, transparent: true, depthWrite: false, envMapIntensity: 0.5 }),
+    new MeshStandardMaterial({ color, map, aoMap: map, alphaMap, roughness: 0.92, transparent: true, depthWrite: false }),
   );
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(...at);

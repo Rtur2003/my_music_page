@@ -36,10 +36,10 @@ M = {
     'ink': k.material('ink', '#f1f1ef', rough=0.6),
     'inkDark': k.material('inkDark', '#17171a', rough=0.6),
     'gold': k.material('gold', '#d9b36a', metal=1.0, rough=0.22),
-    'lens': k.material('lens', '#5a120a', rough=0.15, emit='#ff4b2b', emit_strength=0.0),
-    'led33': k.material('led33', '#3a0d07', rough=0.3, emit='#ff4b2b', emit_strength=0.0),
-    'led45': k.material('led45', '#3a0d07', rough=0.3, emit='#ff4b2b', emit_strength=0.0),
-    'lamp': k.material('lamp', '#fff1d8', rough=0.2, emit='#ffe2b0', emit_strength=0.0),
+    'lens': k.material('lens', '#5a120a', rough=0.15, emit='#ff4b2b', emit_strength=1.0),
+    'led33': k.material('led33', '#3a0d07', rough=0.3, emit='#ff4b2b', emit_strength=1.0),
+    'led45': k.material('led45', '#3a0d07', rough=0.3),
+    'lamp': k.material('lamp', '#fff1d8', rough=0.2, emit='#ffe2b0', emit_strength=1.0),
     'wireRed': k.material('wireRed', '#b3231c', rough=0.45),
     'wireBlue': k.material('wireBlue', '#1f4fa8', rough=0.45),
     'wireGreen': k.material('wireGreen', '#1f7a3a', rough=0.45),
@@ -97,7 +97,7 @@ k.add('platterBody', k.lathe(k.soft(rim, 0.5), 240), M['platter'], platter, shar
 face_a, face_b = Vector((166, 5.0)), Vector((157.2, 17.4))
 along = face_b - face_a
 tilt = math.atan2(face_a.x - face_b.x, face_b.y - face_a.y)
-dot = k.lathe([(1.42, -0.15), (1.42, 0.12), (1.12, 0.42), (0.55, 0.6), (0, 0.64)], 10)
+dot = k.lathe([(1.42, -0.05), (1.36, 0.2), (0.86, 0.54), (0, 0.66)], 14)
 first = None
 for row, count in enumerate((186, 180, 174, 170)):
     mid = face_a + along * ((row + 0.5) / 4 * 0.9 + 0.05)
@@ -152,11 +152,17 @@ k.add('strobeLens', lens, M['lens'], strobe, (17.5, 0, 8.3))
 k.add('adaptor', k.lathe(k.soft([(3.7, -6.8), (19.1, -6.8), (19.1, 0.4), (17.6, 1.6), (9, 2.6), (6.2, 2.6), (4.6, 1.2), (3.7, 1.2), (3.7, -6.8)], 0.35), 96), M['alu'], deck, (*ADAPTOR, 0))
 
 lamp = k.group('lamp', deck, (*LAMP, 0))
-k.add('lampSleeve', k.lathe(k.soft([(0, -4.8), (7.2, -4.8), (7.2, 1.0), (6.2, 1.6), (6.2, 17.2), (5.4, 18), (3.4, 18), (3.2, 16.8), (0, 16.8)], 0.4), 56), M['alu'], lamp)
-bulb = k.lathe([(0, 0), (1.9, 0.0), (1.9, 1.0), (1.35, 1.9), (0, 2.3)], 20)
-k.turn(bulb, 'Y', 90)
-k.add('lampBulb', bulb, M['lamp'], lamp, (4.9, 0, 13.4), (0, 0, 62))
-k.add('lampWindow', k.lathe(k.soft([(0, 10.2), (6.35, 10.2), (6.35, 16.4), (0, 16.4)], 0.3), 40), M['satin'], lamp)
+k.add('lampSleeve', k.lathe(k.soft([(0, -4.8), (7.2, -4.8), (7.2, 1.0), (6.2, 1.6), (6.2, 33.2), (5.4, 34), (3.4, 34), (3.2, 32.8), (0, 32.8)], 0.4), 56), M['alu'], lamp)
+# The head looks at the lead-in groove: a lit slot round the sleeve and a hooded lens in its middle.
+lamp_head = k.group('lampHead', lamp, (0, 0, 28.6), (0, 0, math.degrees(math.atan2(-116 - LAMP[1], 86 - LAMP[0]))))
+slot = k.lathe(k.soft([(5.4, -2.3), (6.32, -2.3), (6.32, 2.3), (5.4, 2.3), (5.4, -2.3)], 0.25), 48, arc=230)
+k.add('lampSlot', k.turn(slot, 'Z', -115), M['lamp'], lamp_head, sharp=30)
+for z in (-2.7, 2.7):
+    k.add(f'lampBand{z}', k.lathe(k.soft([(5.4, z - 0.5), (6.5, z - 0.5), (6.5, z + 0.5), (5.4, z + 0.5), (5.4, z - 0.5)], 0.2), 48), M['satin'], lamp_head)
+hood = k.lathe(k.soft([(1.9, 5.0), (2.9, 5.0), (2.9, 9.4), (2.3, 9.4), (1.9, 7.6), (1.9, 5.0)], 0.2), 32)
+k.add('lampHood', k.turn(hood, 'Y', 90), M['black'], lamp_head, sharp=30)
+bulb = k.lathe([(0, 5.0), (1.9, 5.0), (1.9, 6.9), (1.3, 7.7), (0, 8.1)], 24)
+k.add('lampBulb', k.turn(bulb, 'Y', 90), M['lamp'], lamp_head)
 
 k.add('resetButton', k.lathe(k.soft([(0, -1.5), (4.9, -1.5), (4.9, 1.3), (4.2, 1.8), (0, 1.5)], 0.35), 48), M['alu'], deck, (*RESET, 0))
 k.text('resetText', 'RESET', 1.25, M['inkDark'], deck, (RESET[0], RESET[1] - 9, 0.03), spacing=1.1)
@@ -316,20 +322,21 @@ def side_part(name, loop_yz, half, mat, bevel=0.4, x=0.0):
 
 
 side_part('cartCap', [(-7.2, -0.7), (9.0, -0.7), (9.0, -4.8), (-7.8, -4.8)], 8.6, M['satin'])
-side_part('cartBody', [(-8.4, -4.6), (9.6, -4.6), (9.6, -14.6), (3.0, -16.8), (-6.4, -18.0), (-10.6, -16.0)], 7.9, M['black'])
+side_part('cartBody', [(-8.4, -4.6), (9.6, -4.6), (9.6, -13.2), (3.0, -14.8), (-6.4, -15.6), (-10.4, -14.2)], 7.9, M['black'])
 for sx in (-1, 1):
-    side_part(f'cartInlay{sx}', [(9.3, -7.4), (9.3, -14.3), (3.0, -16.4), (-3.0, -17.2), (2.4, -13.4)], 0.18, M['alu'], 0.1, x=sx * 7.95)
+    side_part(f'cartInlay{sx}', [(9.3, -7.0), (9.3, -12.9), (3.0, -14.4), (-3.0, -14.9), (2.4, -12.0)], 0.18, M['alu'], 0.1, x=sx * 7.95)
 # Nameplate on the slanted front.
-front_a, front_b = Vector((-8.45, -5.2)), Vector((-10.55, -15.4))
+front_a, front_b = Vector((-8.45, -5.2)), Vector((-10.35, -13.8))
 lean = math.degrees(math.atan2(front_a.x - front_b.x, front_a.y - front_b.y))
 name_plate = k.group('namePlate', shell, (0, (front_a.x + front_b.x) / 2 - 0.05, (front_a.y + front_b.y) / 2), (90 - lean, 0, 0))
-k.add('plateFace', k.slab(k.rrect(13.4, 9.0, 0.7, seg=3), -0.1, 0.55, 0.15, 2), M['gold'], name_plate, sharp=30, weighted=True)
-k.text('plateText', 'HA', 3.4, M['inkDark'], name_plate, (0, 0.4, 0.58), face='bold', spacing=0.95)
-k.add('plateIndex', k.slab(k.rrect(0.5, 2.2, 0.1, seg=1, cy=-3.2), 0.55, 0.6, 0), M['inkDark'], name_plate)
+k.add('plateFace', k.slab(k.rrect(13.4, 7.8, 0.7, seg=3), -0.1, 0.55, 0.15, 2), M['gold'], name_plate, sharp=30, weighted=True)
+k.text('plateText', 'HA', 3.2, M['inkDark'], name_plate, (0, 0.6, 0.58), face='bold', spacing=0.95)
+k.add('plateIndex', k.slab(k.rrect(0.5, 1.6, 0.1, seg=1, cy=-2.8), 0.55, 0.6, 0), M['inkDark'], name_plate)
 # Suspension, cantilever and diamond.
-side_part('stylusHolder', [(-4.4, -17.4), (6.4, -15.6), (6.4, -17.4), (3.4, -18.6), (-3.2, -18.9)], 3.0, M['label'], 0.3)
-k.add('cantilever', k.sweep([(0, 5.0, -17.6), (0, 1.2, TIP + 1.55), (0, -0.5, TIP + 0.95)], lambda t: 0.42 - 0.12 * t, 12), M['alu'], shell)
-k.add('diamond', k.lathe([(0, TIP), (0.07, TIP + 0.03), (0.26, TIP + 0.62), (0.26, TIP + 1.15), (0, TIP + 1.2)], 10), M['chrome'], shell)
+side_part('stylusHolder', [(-3.4, -14.8), (8.6, -13.0), (8.6, -14.8), (5.4, -17.2), (1.6, -17.4), (-3.4, -16.0)], 3.2, M['label'], 0.3)
+side_part('stylusJoint', [(1.4, -16.0), (4.6, -16.0), (4.6, -18.4), (1.4, -18.2)], 1.3, M['rubber'], 0.4)
+k.add('cantilever', k.sweep([(0, 4.4, -17.2), (0, 0.9, TIP + 1.75), (0, -0.7, TIP + 1.1)], lambda t: 0.56 - 0.16 * t, 14), M['chrome'], shell)
+k.add('diamond', k.lathe([(0, TIP), (0.08, TIP + 0.03), (0.34, TIP + 0.7), (0.34, TIP + 1.5), (0, TIP + 1.55)], 12), M['chrome'], shell)
 
 for i, (x, z, mat) in enumerate(((-3.4, -6.4, 'wireWhite'), (3.4, -6.4, 'wireRed'), (-3.4, -11.0, 'wireBlue'), (3.4, -11.0, 'wireGreen'))):
     pin = along_arm(k.lathe(k.soft([(0, -14.4), (0.66, -14.4), (0.66, -9.4), (0, -9.4)], 0.2, 2), 14))
