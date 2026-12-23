@@ -4,6 +4,7 @@
 //
 //   blender -b -P models/turntable.py -- export bake
 //   blender -b -P models/piano.py -- export bake
+//   blender -b -P models/crate.py -- export
 //   node scripts/build-models.js
 import { mkdir, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
@@ -25,6 +26,7 @@ const MODELS = {
     templates: ['string', 'woundString', 'tuningPin', 'agraffe', 'hitchPin', 'damper', 'damperFelt', 'bead'],
     uvs: [],
   },
+  crate: { moving: [], templates: [], uvs: [] },
 };
 const INSTANCE_FROM = 6;
 const KEY = /^key\.\d\d$/;

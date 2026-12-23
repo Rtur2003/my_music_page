@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, MeshStandardMaterial, NearestFilter, RedFormat } from 'three';
+import { DataTexture, FloatType, MeshStandardMaterial, NearestFilter, RedFormat, Vector3 } from 'three';
 
 // Record lacquer. Real grooves are V-shaped walls that all lean along the radius, so a
 // record smears every light into a bow tie that stays put while the disc turns. The shader
@@ -11,6 +11,7 @@ uniform float uTracks;
 uniform float uLive;
 uniform float uLamp;
 uniform sampler2D uBands;
+uniform vec3 uAxis;
 float groove = 0.0;
 float cutting = 0.5;
 vec3 radial = vec3(0.0);
@@ -29,7 +30,7 @@ vec3 grooveRadiance(vec3 viewDir, vec3 n, float rough) {
 const SURFACE = /* glsl */ `
 {
   float r = length(vRecord.xz);
-  radial = normalize(mat3(viewMatrix) * vec3(vFromSpindle.x, 0.0, vFromSpindle.z));
+  radial = normalize(mat3(viewMatrix) * (vFromSpindle - uAxis * dot(vFromSpindle, uAxis)));
   float across = fwidth(r);
   float cut = smoothstep(0.618, 0.624, r) * (1.0 - smoothstep(1.462, 1.466, r));
   float side = clamp((1.462 - r) / 0.838, 0.0, 1.0);
@@ -83,13 +84,15 @@ export function vinylMaterial(meshMatrix) {
     uLive: { value: 0 },
     uLamp: { value: 0 },
     uBands: { value: bands },
+    uAxis: { value: new Vector3(0, 1, 0) },
+    uCentre: { value: new Vector3() },
   };
   const material = new MeshStandardMaterial({ name: 'vinyl', color: '#0a0a0c', roughness: 0.3 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform mat4 uRecord;\nvarying vec3 vRecord;\nvarying vec3 vFromSpindle;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRecord = (uRecord * vec4(position, 1.0)).xyz;\nvFromSpindle = (modelMatrix * vec4(position, 1.0)).xyz;`);
+      .replace('#include <common>', `#include <common>\nuniform mat4 uRecord;\nuniform vec3 uCentre;\nvarying vec3 vRecord;\nvarying vec3 vFromSpindle;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRecord = (uRecord * vec4(position, 1.0)).xyz;\nvFromSpindle = (modelMatrix * vec4(position, 1.0)).xyz - uCentre;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <envmap_physical_pars_fragment>', `#include <envmap_physical_pars_fragment>\n${PARS}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SURFACE}`)
@@ -98,6 +101,11 @@ export function vinylMaterial(meshMatrix) {
   };
   return {
     material,
+    // For a record that is not lying on the deck: where it is and which way it faces.
+    setPlace: (matrix) => {
+      uniforms.uCentre.value.setFromMatrixPosition(matrix);
+      uniforms.uAxis.value.setFromMatrixColumn(matrix, 1).normalize();
+    },
     setLamp: (strength) => { uniforms.uLamp.value = strength; },
     setTracks: (count) => { uniforms.uTracks.value = Math.min(Math.max(count || 1, 1), 24); },
     setBands: (levels, strength) => {
