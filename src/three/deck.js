@@ -101,7 +101,7 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
   let parked = false;
   let atEnd = false; // the closing view: the record has played out
   let raised = false; // its needle is lifted off
-  let clearing = false; // the record is being changed: the arm stays on its rest
+  let clearing = false; // the record is being changed: the arm waits over its rest
   let shaded = 0; // arm angle that the shadows were last drawn for
   let distant = 0; // how far the camera has gone over to the crate
   const held = (kind) => hold?.kind === kind && !hold.pending;
@@ -142,11 +142,11 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
     if (held('arm')) {
       position = { yaw: before.yaw + (hold.yaw - before.yaw) * Math.min(1, dt * 18), lift: Math.min(1, before.lift + dt * 6) };
     } else if (clearing) {
-      position = cue(before, REST_YAW, true, dt * 1.5);
+      position = cue(before, REST_YAW, false, dt * 1.5);
     } else if (loaded && !ended && !parked) {
       const goal = yawForProgress(time / duration);
-      position = cue(before, goal, true, dt);
-      // The sound of a new record starts when the needle touches it.
+      // The sound of a new record starts when the needle touches it, so the arm hurries.
+      position = cue(before, goal, true, waiting ? dt * 1.6 : dt);
       if (waiting && position.lift < 0.1 && Math.abs(position.yaw - goal) < 0.01) engine.drop();
     } else if (atEnd && !parked) {
       position = cue(before, RUN_OUT, !raised, dt);

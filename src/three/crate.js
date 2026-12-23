@@ -17,7 +17,7 @@ const DRAG = 26; // pixels of pull per sleeve
 const PEEK = 9; // mm that a packed sleeve comes up under the pointer
 const LOOK = 0.62; // how far the record of the chosen sleeve looks out
 const CLEAR = 3.16; // where it has left its sleeve
-const TRIP = [1.35, 1.1]; // seconds from the sleeve to the turntable: the first time, and after that
+const TRIP = [1.2, 1]; // seconds from the sleeve to the turntable: the first time, and after that
 const RETURN = 1.05; // seconds from the turntable back into the crate
 const HEAD_START = 0.4; // seconds by which the old record clears the turntable, so that the two never touch
 const SLIDING = 0.42; // share of a trip in which the record leaves its sleeve
@@ -274,7 +274,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     label.visible = mouth < 0.52;
     studio.y = UPRIGHT * (1 - flat);
     // Half way over it would face the light above: less of it, or the lacquer turns grey.
-    vinyl.material.envMapIntensity = 1.35 - 0.35 * flat - 0.7 * Math.sin(flat * Math.PI);
+    vinyl.material.envMapIntensity = 1.35 - 0.35 * flat - 0.95 * Math.sin(flat * Math.PI);
   }
   function carry() {
     disc.node.visible = lent.node.visible = false;
@@ -329,7 +329,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
       const ready = !coming && owner === going.i && rack.shown && rack.target === itemOf[going.i];
       // Half out, it waits until the old record is off the turntable.
       const free = going.cleared && (!coming || coming.t * RETURN > going.lead);
-      if (going.t > 0 ? free || going.t < SLIDING * 0.2 : ready) going.t = Math.min(1, going.t + dt / TRIP[Math.min(trips, 1)]);
+      if (going.t > 0 ? free || going.t < SLIDING * 0.2 : ready) going.t = Math.min(1, going.t + dt * going.pace / TRIP[Math.min(trips, 1)]);
       if (going.t === 1) land();
       moving = true;
     }
@@ -580,7 +580,8 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
     // two only meet out of the picture: `close` lets them follow one another at once.
     send(i, done, close) {
       seek(i);
-      going = { i, t: 0, disc, cleared: false, done, lead: close ? 0.12 : HEAD_START };
+      if (close) rack.finish();
+      going = { i, t: 0, disc, cleared: false, done, lead: close ? 0.12 : HEAD_START, pace: close ? 1.4 : 1 };
       stage.invalidate();
     },
     takeBack() {

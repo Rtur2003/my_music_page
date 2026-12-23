@@ -18,18 +18,19 @@ npm test         # vitest: player, tonearm, keyboard, catalog, Worker, SEO
 - `scripts/prerender.js` renders `<App />` with `react-dom/server` for both languages, inlines the stylesheet and writes `dist/index.html` and `dist/en/index.html`; `src/main.jsx` hydrates it. Crawlers and link previews get real HTML.
 - One surface, one type family: Archivo (SIL OFL, self-hosted in `public/fonts/`), with its width axis for display type. Red (`--color-signal`) only means "live".
 - `src/player/engine.js` plays a release's 30-second Apple preview through Web Audio and exposes its spectrum. The 3D scenes follow that spectrum; `Player.jsx` is the transport with a live meter. "Full track" (or a release without a preview) falls back to the plain Spotify / Apple Music embed. Any "listen" button calls `usePlayer().play(release)`.
-- `src/components/Crate.jsx` is the discography: the 3D crate, the caption of the chosen record and `Timeline.jsx`, a slider that plots every release by date (height = track count). The index below lists the same records as plain rows with filters.
+- `src/components/Crate.jsx` is the discography: the 3D crate, the caption of the chosen record and `Timeline.jsx`, a slider that plots every release by date (height = track count). The index below lists the same records by year, as plain rows with filters.
 
 ## The 3D scenes
 
 | Scene | What it does |
 |---|---|
+| `src/three/room.js` (hero and discography) | One table, one light and one canvas (`Room.jsx`, `RoomStage.jsx`) for the turntable and the crate beside it. Between the two sections the camera goes from the needle over to the crate. A record that starts to play comes out of its sleeve and over to the platter, the one before goes back, and the sound waits for the needle (`hold` and `drop()` in `engine.js`). |
 | `src/three/deck.js` (hero) | Tap the record to play or pause, drag it to scratch, drag the tonearm to a passage, press the start button, move the pitch fader. The needle follows the song; the grooves show its spectrum. Scrolling moves the camera to the stylus. The same canvas moves to the contact section at the foot of the page: needle in the run-out, the address etched beside the label. |
-| `src/three/crate.js` (discography) | Every release stands in a birch ply crate with its real cover, newest in front, a card before each older year. Scrolling stops at the featured records (`music-catalog.js`); drag, swipe, tap, the arrows or the timeline reach the rest. The chosen sleeve is drawn up and its record looks out; playing it carries the record off to the turntable, and closing the player brings it back. |
+| `src/three/crate.js` (discography) | Every release stands in a birch ply crate with its real cover, newest in front, a card before each older year. Scrolling stops at the featured records (`music-catalog.js`); drag, swipe, tap, the arrows or the timeline reach the rest. The chosen sleeve is drawn up and its record looks out. |
 | `src/three/piano.js` (About) | Scrolling walks from the audience's side over the strings to the keyboard. Keys and dampers follow the recording that is playing, and visitors can play with a mouse, several fingers or the computer keyboard (`Z`/`X` change the octave, `Esc` leaves). Small screens show part of the keyboard, with buttons that move along it by an octave. |
 
 - **Loading.** three.js and the models load after the first paint, when the section is near. Until then, and wherever WebGL is missing, `Turntable.jsx` and the plain About section are the page. Data-saver visitors get those too.
-- **Cost.** Frames are drawn only when something moves, all sleeves are one instanced draw call, scenes pause off-screen, and slow devices get a lower resolution. If the graphics card drops a scene, `useScene.js` rebuilds it twice before it settles for the plain page.
+- **Cost.** Frames are drawn only when something moves, all sleeves are one instanced draw call, scenes pause off-screen, and slow devices get a lower resolution until they have caught up. If the graphics card drops a scene, `useScene.js` rebuilds it twice before it settles for the plain page.
 - **Reduced motion.** No camera moves and no spinning; everything stays playable.
 - **Pure logic.** `deckMotion.js`, `crateMotion.js` (hand, gravity and the air between sleeves), `keyboard.js` and `src/player/spectrum.js` hold the maths without three.js, so the tests need no browser.
 - **CSP.** The policy allows no WebAssembly, so the models are decoded by meshoptimizer's JavaScript decoder, in a worker.
