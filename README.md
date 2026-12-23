@@ -25,7 +25,7 @@ npm test         # vitest: player, tonearm, keyboard, catalog, Worker, SEO
 | Scene | What it does |
 |---|---|
 | `src/three/deck.js` (hero) | Tap the record to play or pause, drag it to scratch, drag the tonearm to a passage, press the start button, move the pitch fader. The needle follows the song; the grooves show its spectrum. Scrolling moves the camera to the stylus. |
-| `src/three/piano.js` (About) | Scrolling walks from the audience's side over the strings to the keyboard. Keys and dampers follow the recording that is playing, and visitors can play with a mouse, several fingers or the computer keyboard (`Z`/`X` change the octave, `Esc` leaves). |
+| `src/three/piano.js` (About) | Scrolling walks from the audience's side over the strings to the keyboard. Keys and dampers follow the recording that is playing, and visitors can play with a mouse, several fingers or the computer keyboard (`Z`/`X` change the octave, `Esc` leaves). Small screens show part of the keyboard, with buttons that move along it by an octave. |
 
 - **Loading.** three.js and the models load after the first paint, when the section is near. Until then, and wherever WebGL is missing, `Turntable.jsx` and the plain About section are the page. Data-saver visitors get those too.
 - **Cost.** Frames are drawn only when something moves, scenes pause off-screen, and slow devices get a lower resolution. If the graphics card drops a scene, `useScene.js` rebuilds it twice before it settles for the plain page.
