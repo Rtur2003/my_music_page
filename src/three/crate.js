@@ -27,9 +27,10 @@ const UPRIGHT = 1.6; // turn of the studio in which upright lacquer looks black
 export const CRATE_AT = [-5.6, -0.88, 3];
 // Camera, seen from the crate. Wide windows show crate and deck side by side. Upright ones have
 // room for one: they turn to the deck (`aside`) while it matters, and keep the lower third for
-// the caption, so the picture moves up by `lift`.
+// the caption, so the picture moves up by `lift`. Phones on their side: `low`.
 const SHOTS = {
   wide: { eye: [-4.45, 10.6, 17.4], target: [-0.6, 1.95, 0], fov: 27 },
+  low: { eye: [-5, 10.6, 17.4], target: [-1.3, 1.95, 0], fov: 33, lift: 0.055 },
   tall: {
     eye: [-2.9, 9.9, 15.9], target: [0.24, 2.55, 0], fov: 41, lift: 0.18,
     aside: { eye: [-1.6, 12, 19], target: [2.6, 2.2, -1] },
@@ -401,7 +402,7 @@ export function createCrate(stage, canvas, [model], platter, { releases, card, c
   // Where the camera wants to be to go through the crate; `aside` (0 to 1) turns to the deck.
   function frameShot(shot, aside) {
     const wide = camera.aspect > 0.95;
-    const view = wide ? SHOTS.wide : SHOTS.tall;
+    const view = !wide ? SHOTS.tall : canvas.clientHeight > 520 ? SHOTS.wide : SHOTS.low;
     const { eye, target } = shot;
     eye.fromArray(view.eye);
     target.fromArray(view.target);

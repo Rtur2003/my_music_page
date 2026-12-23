@@ -36,6 +36,7 @@ export default function Crate() {
       const view = window.innerHeight;
       const spare = height - view;
       room.current?.travelTo(clamp((view - top) / view));
+      root.toggleAttribute('data-here', top < view * 0.12);
       // The crate has its own record: the small one that follows the page steps aside.
       document.documentElement.toggleAttribute('data-crate', top < view * 0.45 && top + height > view * 0.55);
       if (spare < view * 0.5) return;

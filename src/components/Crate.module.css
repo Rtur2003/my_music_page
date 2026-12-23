@@ -11,6 +11,10 @@
   .crate:not([data-scene='none']) .frame { position: sticky; top: min(0px, calc(100svh - 640px)); }
 }
 
+/* On the way there the room has the screen to itself. The words come up on arrival. */
+.crate[data-scene='deep'] .frame > :not(.flat) { transition: opacity 0.5s ease; }
+.crate[data-scene='deep']:not([data-here]) .frame > :not(.flat, :focus-within) { opacity: 0; }
+
 /* Before the crate is there, and where it cannot be: the same record, flat. */
 .flat { position: absolute; z-index: -1; right: calc(var(--gutter) + 6vw); top: 47%; width: min(34vw, 50svh); aspect-ratio: 1; translate: 0 -50%; transition: opacity 0.7s ease; }
 .flat img { position: relative; width: 100%; height: 100%; object-fit: cover; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 30px 60px rgb(0 0 0 / 0.5); animation: arrive 0.45s var(--ease-out-expo) both; }
