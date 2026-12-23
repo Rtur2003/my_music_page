@@ -11,7 +11,7 @@ export const SLEEVE = 315;
 export const FORWARD = (17 * Math.PI) / 180;
 export const BACKWARD = (8.5 * Math.PI) / 180;
 // How far the chosen sleeve is drawn up. Its foot stays behind the pack, or behind the front board.
-export const LIFT = 158;
+export const LIFT = 184;
 export const LIFT_FIRST = 104;
 
 const STEP = 1 / 240;

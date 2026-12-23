@@ -1,29 +1,32 @@
 import {
-  CanvasTexture, CircleGeometry, ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
-  PlaneGeometry, Raycaster, Shape, SRGBColorSpace, Vector2, Vector3,
+  CanvasTexture, CircleGeometry, Euler, ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial,
+  MeshStandardMaterial, PlaneGeometry, Quaternion, Raycaster, Shape, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
 import modelUrl from './models/crate.glb.gz?url';
 import { catalogue, createStage, lightPool, loadModel, reflect } from './stage';
 import { coverTexture, labelTexture } from './artwork';
 import { grain } from './grain';
 import { createSleeves } from './sleeves';
-import { BACKWARD, createRack, ease, FLOOR, liftOf, thickness, uneven } from './crateMotion';
+import { createRack, ease, FLOOR, liftOf, thickness, uneven } from './crateMotion';
 import { vinylMaterial } from './vinyl';
 
 const MM = 0.01;
 const SIDE = 3.15;
 const DIVIDER = 1.4; // mm
 const DRAG = 26; // pixels of pull per sleeve
+const PEEK = 9; // mm that a packed sleeve comes up under the pointer
+const CLEAR = 2.08; // `slide` at which the record has left its sleeve
+const TRIP = 1.15; // seconds from the sleeve to the turntable
 
 // Camera: [eye, target, field of view], from first sight to browsing. One unit is 100 mm.
 const SHOTS = {
   wide: {
-    far: [[-7.6, 9.4, 17.2], [-2.3, 1.85, 0], 27],
-    near: [[-6.2, 7.6, 15.4], [-2.22, 2.22, 0.1], 27],
+    far: [[-7.6, 9.4, 17.2], [-2.3, 1.95, 0], 27],
+    near: [[-6.2, 7.7, 15.7], [-2.26, 2.42, 0.1], 27],
   },
   tall: {
-    far: [[-3.6, 7.6, 14.2], [0, 1.2, 0], 27],
-    near: [[-2.7, 6.9, 12.6], [0, 1.72, 0], 27],
+    far: [[-3.6, 9.4, 18.6], [0.42, 2.2, 0], 27],
+    near: [[-2.9, 8.4, 16.8], [0.42, 2.72, 0], 27],
   },
 };
 
@@ -111,7 +114,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       [[3, -1.5, 15], [13, 3.4], 2.2], // lies in the brass and along the front board
       [[-2, -9, 8], [15, 10], 1.5], // the lit floor, seen in covers that lean forward
     ],
-    key: { at: [-5.2, 11, 5.6], power: 2.5, reach: 4.2 },
+    key: { at: [-5.2, 11, 5.6], power: 2.5, reach: 5.4 },
   });
   const { scene, camera, sun } = stage;
   // Sleeves stand a few millimetres apart: a looser shadow keeps stripes off the covers.
@@ -179,13 +182,19 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   let chosen = 0;
   let scroll = 0;
   let scrollShown = 0;
-  let slide = 0; // how far the record looks out of its sleeve, 0 to 1
-  let slideSpeed = 0;
-  let spinning = 0;
-  let onDeck = -1; // the release whose record is on the turntable
   let hold = null;
+  let hovered = -1; // item under the pointer
+  const peek = new Float32Array(items.length);
+  let onDeck = -1; // the release whose record is on the turntable
+  // The one record to be seen: whose it is, how far it looks out of its sleeve (0 to 1),
+  // and how far it is on its way to the turntable (0 to 1).
+  let owner = 0;
+  let slide = 1;
+  let slideSpeed = 0;
+  let trip = 0;
 
   const frame = new Matrix4();
+  const spot = new Vector3();
   const place = new Matrix4();
   const frames = items.map(() => new Matrix4());
 
@@ -193,7 +202,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   function lay() {
     const { lean, rise, bow, foot, size } = rack;
     items.forEach(({ node, sleeve, thick }, i) => {
-      const up = rise[i] * MM;
+      const up = (rise[i] + peek[i]) * MM;
       // A sleeve in the hand comes upright and turns a little towards the viewer.
       const drawn = ease(Math.min(rise[i] / liftOf(i), 1));
       const tilt = lean[i] + drawn * 0.085;
@@ -225,32 +234,80 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       sleeves.place(sleeve, frame, { thick: Math.min(thick, size[i] * 1.02) * MM, bow: bow[i] * MM, below: Math.max(below, 0), above: Math.max(above, 0), rise: up });
     });
     sleeves.commit();
-    const at = itemOf[chosen];
-    // The record leaves through the open side, straight along the sleeve.
-    disc.node.visible = slide > 0.002;
-    if (disc.node.visible) {
-      place.makeTranslation(slide * 1.52, SIDE / 2, 0);
-      disc.node.matrix.copy(frames[at]).multiply(place);
-      place.makeRotationX(Math.PI / 2);
-      disc.node.matrix.multiply(place);
-      place.makeRotationY(-spinning - slide * 0.9);
-      disc.node.matrix.multiply(place);
-      disc.node.matrixWorldNeedsUpdate = true;
-      disc.vinyl.setPlace(disc.node.matrix);
-    }
+    carry();
     stage.refreshShadows();
   }
 
-  function update(dt) {
-    const was = rack.target;
-    const moving = rack.step(dt);
-    // The record looks out once its sleeve is up, unless it is on the deck.
-    const goal = rack.shown && onDeck !== chosen && was === itemOf[chosen] ? 1 : 0;
+  // The record leaves through the open side, straight along the sleeve. Once it is clear it
+  // turns level and is carried off to the right, the way to the deck.
+  const from = new Vector3();
+  const exit = new Vector3();
+  const turned = new Quaternion();
+  const level = new Quaternion().setFromEuler(new Euler(0.16, 0.6, -0.1));
+  const one = new Vector3(1, 1, 1);
+  function carry() {
+    disc.node.visible = trip < 1 && (slide > 0.002 || trip > 0);
+    if (!disc.node.visible) return;
+    const out = slide + (CLEAR - slide) * ease(Math.min(trip / 0.45, 1));
+    const { matrix } = disc.node;
+    place.makeTranslation(out * 1.52, SIDE / 2, 0);
+    matrix.copy(frames[itemOf[owner]]).multiply(place);
+    place.makeRotationX(Math.PI / 2);
+    matrix.multiply(place);
+    place.makeRotationY(-out * 0.9);
+    matrix.multiply(place);
+    const off = Math.min(Math.max((trip - 0.36) / 0.64, 0), 1);
+    if (off > 0) {
+      matrix.decompose(from, turned, spot);
+      exit.set(1.5, -0.42, 0.5).unproject(camera).sub(camera.position).setLength(camera.position.length() * 0.62).add(camera.position);
+      from.lerp(exit, off * off * (1.6 - 0.6 * off));
+      from.y += Math.sin(off * Math.PI) * 0.42;
+      turned.slerp(level, ease(off));
+      matrix.compose(from, turned, one);
+    }
+    disc.node.matrixWorldNeedsUpdate = true;
+    disc.vinyl.setPlace(matrix);
+  }
+
+  function moveRecord(dt) {
+    if (owner !== chosen && (trip === 1 || (trip === 0 && slide < 0.01))) {
+      owner = chosen;
+      slide = slideSpeed = 0;
+      trip = onDeck === owner ? 1 : 0;
+      print(owner);
+    }
+    const goal = owner === chosen && rack.shown && rack.target === itemOf[chosen] ? 1 : 0;
     const pull = goal ? 6.5 : 15;
     slideSpeed += ((goal - slide) * pull * pull - 2 * pull * slideSpeed) * dt;
     slide = Math.max(0, slide + slideSpeed * dt);
-    const sliding = Math.abs(goal - slide) > 0.002 || Math.abs(slideSpeed) > 0.01;
-    if (moving || sliding) lay();
+    const gone = onDeck === owner ? 1 : 0;
+    const step = still ? 1 : dt / TRIP;
+    const travels = trip !== gone;
+    trip = gone ? Math.min(1, trip + step) : Math.max(0, trip - step);
+    return travels || owner !== chosen || Math.abs(goal - slide) > 0.002 || Math.abs(slideSpeed) > 0.01;
+  }
+
+  function lookIn(dt) {
+    let moving = false;
+    for (let i = 0; i < peek.length; i++) {
+      const goal = i === hovered && !hold && i !== rack.target ? PEEK : 0;
+      const left = goal - peek[i];
+      if (Math.abs(left) < 0.05) {
+        peek[i] = goal;
+        continue;
+      }
+      peek[i] += left * (1 - Math.exp(-dt * 16));
+      moving = true;
+    }
+    return moving;
+  }
+
+  function update(dt) {
+    const flipping = rack.step(dt);
+    const travelling = moveRecord(dt);
+    const peeking = lookIn(dt);
+    const moving = flipping || travelling || peeking;
+    if (moving) lay();
 
     let fading = false;
     for (const slot of [0, 1]) {
@@ -262,16 +319,17 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     }
     scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 7));
     aim();
-    return moving || sliding || fading || hold !== null || Math.abs(scroll - scrollShown) > 0.0004;
+    return moving || fading || hold !== null || Math.abs(scroll - scrollShown) > 0.0004;
   }
 
+  const eye = new Vector3();
+  const target = new Vector3();
   function aim() {
     const wide = camera.aspect > 0.95;
     const { far, near } = wide ? SHOTS.wide : SHOTS.tall;
     const t = still ? 1 : ease(Math.min(Math.max(scrollShown, 0), 1));
-    const mix = (k, axis) => far[k][axis] + (near[k][axis] - far[k][axis]) * t;
-    const eye = new Vector3(mix(0, 0), mix(0, 1), mix(0, 2));
-    const target = new Vector3(mix(1, 0), mix(1, 1), mix(1, 2));
+    eye.fromArray(far[0]).lerp(spot.fromArray(near[0]), t);
+    target.fromArray(far[1]).lerp(spot.fromArray(near[1]), t);
     const fit = wide ? Math.max(1, 1.6 / camera.aspect) : Math.max(1, 0.62 / camera.aspect);
     eye.sub(target).multiplyScalar(fit).add(target);
     camera.position.copy(eye);
@@ -305,16 +363,17 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     return undefined;
   }
 
-  function seek(i, { quiet = false } = {}) {
+  // `now`: without going through the crate, for a scene that nobody has seen yet.
+  function seek(i, { quiet = false, now = false } = {}) {
     const next = Math.min(Math.max(i, 0), releases.length - 1);
     if (next === chosen) return;
     chosen = next;
     rack.seek(itemOf[next]);
-    if (still) rack.finish();
+    if (still || now) rack.finish();
+    if (now) trip = slide = 0;
     window.clearTimeout(settle);
     settle = window.setTimeout(() => {
       sharpen(0, chosen);
-      print(chosen);
     }, hold ? 160 : 60);
     if (!quiet) onPick?.(next);
     stage.invalidate();
@@ -325,9 +384,8 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   const ray = new Raycaster();
   const pointer = new Vector2();
   const inverse = new Matrix4();
-  const spot = new Vector3();
   const heading = new Vector3();
-  function sleeveAt(event) {
+  function itemAt(event) {
     const box = canvas.getBoundingClientRect();
     pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2);
     ray.setFromCamera(pointer, camera);
@@ -342,10 +400,11 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       if (!(along > 0) || along > nearest) return;
       const x = spot.x + heading.x * along;
       const y = spot.y + heading.y * along;
+      const onRecord = sleeve === owner && trip === 0 && Math.hypot(x - slide * 1.52, y - SIDE / 2) < 1.5;
       // The slice of a packed sleeve that can be seen is thin: allow a little above it.
-      if (Math.abs(x) > SIDE / 2 || y < 0 || y > SIDE + 0.04) return;
+      if (!onRecord && (Math.abs(x) > SIDE / 2 || y < 0 || y > SIDE + 0.04)) return;
       nearest = along;
-      found = sleeve;
+      found = i;
     });
     return found;
   }
@@ -357,18 +416,27 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     const axis = new Vector2((front.x - back.x) * camera.aspect, back.y - front.y);
     return axis.normalize();
   }
+  function hover(item) {
+    canvas.style.cursor = item < 0 ? '' : items[item].sleeve === chosen ? 'pointer' : 'grab';
+    if (item === hovered) return;
+    hovered = item;
+    stage.invalidate();
+  }
+  const leave = () => hover(-1);
   const down = (event) => {
     if (event.button !== 0 || hold) return;
-    const over = sleeveAt(event);
-    if (over < 0) return;
     const touch = event.pointerType !== 'mouse';
+    const item = itemAt(event);
+    // A finger may start beside the crate; a mouse shows by its cursor where it can pull.
+    if (item < 0 && !touch) return;
+    const over = items[item]?.sleeve;
     canvas.setPointerCapture(event.pointerId);
     hold = { id: event.pointerId, x: event.clientX, y: event.clientY, from: chosen, over, moved: 0, since: performance.now(), axis: touch ? new Vector2(-1, 0) : pullAxis(), last: 0, speed: 0, at: performance.now(), pending: touch };
     canvas.style.cursor = 'grabbing';
   };
   const move = (event) => {
     if (!hold) {
-      if (event.pointerType === 'mouse') canvas.style.cursor = sleeveAt(event) >= 0 ? 'grab' : '';
+      if (event.pointerType === 'mouse') hover(itemAt(event));
       return;
     }
     if (event.pointerId !== hold.id) return;
@@ -393,7 +461,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
     canvas.style.cursor = '';
     if (moved < 6 && performance.now() - since < 500) {
       if (over === chosen) onPlay?.(chosen);
-      else seek(over);
+      else if (over !== undefined) seek(over);
     } else if (moved >= 6) {
       // A flick runs on through a few more sleeves.
       const thrown = performance.now() - at < 60 ? speed * 0.16 : 0;
@@ -412,12 +480,12 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointerleave', leave);
   canvas.addEventListener('touchmove', grip, { passive: false });
 
   rack.finish();
-  slide = 1;
-  lay();
   aim();
+  lay();
   const order = releases.map((_, i) => i).sort((a, b) => Math.abs(a - chosen) - Math.abs(b - chosen));
 
   return {
@@ -446,6 +514,7 @@ export async function createCrate(canvas, { releases, card, cover, describe, onP
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', release);
+      canvas.removeEventListener('pointerleave', leave);
       canvas.removeEventListener('touchmove', grip);
       sleeves.dispose();
       blank.dispose();

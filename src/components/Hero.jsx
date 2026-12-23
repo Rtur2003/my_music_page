@@ -185,7 +185,7 @@ export default function Hero() {
             <span className={styles.listenTitle}>{latest.title}</span>
           </button>
           <a className={styles.explore} href="#project-list">
-            {english ? 'Selected recordings' : 'Seçili kayıtlar'}
+            {english ? 'Browse the records' : 'Plaklara göz at'}
             <ArrowDown size={19} aria-hidden="true" />
           </a>
         </div>

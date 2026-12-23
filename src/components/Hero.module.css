@@ -16,7 +16,8 @@
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .hero:not([data-scene='none']) { height: calc(max(640px, 100svh) + 130svh); }
 }
-.sceneFrame { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 1.1s ease; pointer-events: none; }
+/* The floor dissolves before the frame ends: the next scene stands in the same dark room. */
+.sceneFrame { position: absolute; inset: 0; z-index: 1; opacity: 0; mask-image: linear-gradient(#000 74%, transparent); transition: opacity 1.1s ease; pointer-events: none; }
 .scene { display: block; width: 100%; height: 100%; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
 .hero[data-scene='deep'] .sceneFrame { opacity: 1; pointer-events: auto; }
 .hero[data-scene='deep'] .recordStage { opacity: 0; pointer-events: none; animation: none; transition: opacity .7s ease; }

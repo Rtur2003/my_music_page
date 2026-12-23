@@ -43,6 +43,10 @@ export const featured = FEATURED.flatMap(({ id, name }) => {
   return release ? [{ ...release, name }] : [];
 });
 
+// The title without its notes in brackets ("(Remaster)", "[Cover]"), for large type.
+export const shortTitle = (release) => FEATURED.find(({ id }) => id === release.id)?.name
+  ?? (release.title.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || release.title);
+
 // First and last release year of a catalog (null when no release is dated).
 export function yearRange(list) {
   const years = list.map((r) => r.year ?? Number(String(r.date).slice(0, 4))).filter(Number.isFinite);
@@ -60,3 +64,8 @@ export function coverArt(release, large = false) {
     .replace('ab67616d00001e02', 'ab67616d0000b273')
     .replace('/300x300bb.', '/640x640bb.');
 }
+
+// A 48-pixel picture for the index.
+export const coverThumb = (release) => release.cover
+  .replace('ab67616d00001e02', 'ab67616d00004851')
+  .replace('/300x300bb.', '/64x64bb.');
