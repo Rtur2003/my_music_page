@@ -1,6 +1,5 @@
 import {
-  Box3, BoxGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Plane, PointLight, Quaternion, Raycaster,
-  SpotLight, Vector2, Vector3,
+  Box3, Euler, Matrix4, MeshPhysicalMaterial, Plane, PointLight, Quaternion, Raycaster, SpotLight, Vector2, Vector3,
 } from 'three';
 import * as engine from '../player/engine';
 import modelUrl from './models/turntable.glb.gz?url';
@@ -8,13 +7,17 @@ import shadeUrl from './models/turntable-ao.webp?url';
 import { catalogue, loadModel, reflect, shade, smooth } from './stage';
 import { coverTexture, etchTexture, labelTexture, shadeTexture } from './artwork';
 import { ETCH, vinylMaterial } from './vinyl';
+import { ALONE, createSleeves } from './sleeves';
 import {
   bearing, cue, distanceToArm, overRecord, OUTER, PLAY_SPEED, progressForYaw, radiusForYaw, REST_YAW, spin, yawForProgress, yawForRadius, yawTowards,
 } from './deckMotion';
 
 const DEG = Math.PI / 180;
 const RINGS = 34;
-const SLEEVE_AT = 0.84;
+const TABLE = -0.88;
+// Where the sleeve of the record stands: the middle of its lower edge. It leans on a rest that
+// the deck hides from every shot.
+const SLEEVE = { at: [-0.05, -0.704, -2.31], turn: [-0.2, 0.05, 0.012], thick: 0.045 };
 const FADER = { x: 241.5, y: -72.5, reach: 48 };
 const LEAD_IN = yawForRadius(OUTER + 1);
 const RUN_OUT = yawForRadius(57);
@@ -57,17 +60,21 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
   // Contact shading baked from above (models/turntable.py), on the parts that lie flat.
   shade(model, contact, { left: -1.8, right: 2.73, near: 1.77, far: -1.76 }, ['plinth', 'black', 'alu']);
   reflect(scene, materials.chrome, 2);
+  // The nameplate on the headshell is brushed: it answers to more of the studio than a mirror would.
+  Object.assign(reflect(scene, materials.gold, 1.5), { roughness: 0.38 }).emissive.set('#c08f3f');
+  let plinth = null;
+  model.traverse((node) => { if (node.material?.name === 'plinth') plinth = node.material; });
+  reflect(scene, plinth, 1);
   scene.add(model);
 
-  const card = new MeshStandardMaterial({ color: '#17151b', roughness: 0.7 });
-  const cover = new MeshStandardMaterial({ color: '#2a2a2c', roughness: 0.42 });
-  const sleeve = new Mesh(new BoxGeometry(3.15, 3.15, 0.045), [card, card, card, card, cover, card]);
-  sleeve.castShadow = sleeve.receiveShadow = true;
-  // It leans on a rest that the deck hides from every shot.
-  sleeve.position.set(-0.05, SLEEVE_AT, -2.62);
-  sleeve.rotation.set(-0.2, 0.05, 0.012, 'YXZ');
-  card.clippingPlanes = cover.clippingPlanes = [new Plane(new Vector3(0, 1, 0), 0.88)];
-  scene.add(sleeve);
+  const sleeve = createSleeves([''], null, TABLE);
+  const stand = new Matrix4();
+  const tilt = new Quaternion().setFromEuler(new Euler(...SLEEVE.turn, 'YXZ'));
+  const upright = new Vector3(0, 1, 0).applyQuaternion(tilt);
+  const foot = new Vector3();
+  const full = new Vector3(1, 1, 1);
+  let cover = null;
+  scene.add(sleeve.mesh);
 
   // Red means sound: the strobe wakes with the music, and so does the stylus lamp.
   const strobe = new PointLight('#ff4b2b', 0, 1.9, 1.7);
@@ -104,6 +111,8 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
   let clearing = false; // the record is being changed: the arm waits over its rest
   let shaded = 0; // arm angle that the shadows were last drawn for
   let distant = 0; // how far the camera has gone over to the crate
+  let taken = false; // the crate shows the sleeve
+  let swap = 0; // the sleeve is drawn up out of the picture while another record is put on
   const held = (kind) => hold?.kind === kind && !hold.pending;
 
   // The motor keeps running while nobody watches: no spin-up on return, no bend in the music.
@@ -142,7 +151,7 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
     if (held('arm')) {
       position = { yaw: before.yaw + (hold.yaw - before.yaw) * Math.min(1, dt * 18), lift: Math.min(1, before.lift + dt * 6) };
     } else if (clearing) {
-      position = cue(before, REST_YAW, false, dt * 1.5);
+      position = cue(before, REST_YAW, false, dt * 1.25);
     } else if (loaded && !ended && !parked) {
       const goal = yawForProgress(time / duration);
       // The sound of a new record starts when the needle touches it, so the arm hurries.
@@ -190,20 +199,31 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
     materials.lens.emissiveIntensity = 0.12 + glow * 2.4;
     materials.led33.emissiveIntensity = glow * 3;
     materials.lamp.emissiveIntensity = lit * 3.2;
+    // From low down its face mirrors the dark end of the studio.
+    materials.gold.emissiveIntensity = atEnd ? 0.3 : 0;
 
-    // Upright screens have no room beside the title for the sleeve; in the closing view
-    // it would only show as a corner in the dark.
-    const gone = smooth(0, 0.09, distant);
-    sleeve.visible = !atEnd && gone < 1 && camera.aspect > 0.95;
     scrollShown += (scroll - scrollShown) * (still ? 1 : 1 - Math.exp(-dt * 9));
-    // Up close the title stands in the caption: the sleeve sinks until its own is out of view.
-    // The crate has a sleeve of the same record, so on the way there it goes down altogether.
-    sleeve.position.y = SLEEVE_AT - closeness() * 0.62 - gone * 2;
-    const settling = Math.abs(scroll - scrollShown) > 0.0004;
+    const swapping = Number(clearing);
+    swap += Math.sign(swapping - swap) * Math.min(dt / 0.5, Math.abs(swapping - swap));
+    dressSleeve();
+    // Bare metal goes dark as the camera leaves the angle of the big lamp. The eye would make up for it.
+    plinth.envMapIntensity = 1 + 0.9 * closeness() * (1 - distant) + 1.8 * distant;
+    const settling = Math.abs(scroll - scrollShown) > 0.0004 || swap !== swapping;
     return playing || hold !== null || settling || armMoved || live > 0 || glow > 0.004 && glow < 0.996
       || Math.abs(platterSpeed) > 0.4 || Math.abs(recordSpeed) > 0.4 || beat > 0.001 || press > 0.01;
   }
 
+  function dressSleeve() {
+    // Upright screens have no room beside the title for the sleeve; in the closing view
+    // it would only show as a corner in the dark.
+    sleeve.mesh.visible = !atEnd && !taken && camera.aspect > 0.95;
+    // Up close the title stands in the caption: the sleeve sinks until its own is out of view.
+    foot.set(...SLEEVE.at).addScaledVector(upright, smooth(0, 1, swap) * 3.4);
+    foot.y -= closeness() * 0.62;
+    stand.compose(foot, tilt, full);
+    sleeve.place(0, stand, { thick: SLEEVE.thick, bow: 0, below: 9, above: 9, rise: ALONE });
+    sleeve.commit();
+  }
   const closeness = () => (still ? 0 : smooth(0.05, 0.92, scrollShown));
   // Where the camera wants to be for this part of the page: { eye, target, fov }.
   function frame(shot) {
@@ -345,6 +365,9 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
       engine.setRate(pitch);
     },
     setDistant(share) { distant = share; },
+    // The sleeve behind the deck, for the crate to take over: it goes there with the camera.
+    sleeve: { stand, thick: SLEEVE.thick, get there() { return !atEnd && camera.aspect > 0.95; } },
+    takeSleeve(on) { taken = on; },
     // Changing the record: the arm goes to its rest, the record is lifted off, another one lands.
     clear() { clearing = true; },
     get isClear() { return distanceToArm(0, 0, position.yaw) > OUTER + 8; },
@@ -376,12 +399,11 @@ export function createDeck(stage, canvas, [model, contact], { onTap, onDrop, onP
         labelMesh.material.needsUpdate = true;
         vinyl.setTracks(trackCount);
         if (!art) return;
-        cover.map?.dispose();
-        cover.map = cover.emissiveMap = art;
-        cover.emissive.set('#ffffff');
-        cover.emissiveIntensity = 0.42;
-        cover.color.set('#ffffff');
-        cover.needsUpdate = true;
+        sleeve.paint(0, art.image);
+        sleeve.sharpen(0, 0, art);
+        sleeve.fade(0, 1);
+        cover?.dispose();
+        cover = art;
       };
       if (!clearing) dress();
       stage.refreshShadows();

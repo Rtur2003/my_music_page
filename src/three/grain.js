@@ -88,8 +88,19 @@ const SURFACES = {
   plyY: ply('(abs(vGrain.z) - 1.65) / 0.12', 'vGrain.x', 'vGrain.y'),
 };
 
-// Rolled sheet is never quite flat: its slight belly lets the light run across it.
+// Rolled sheet is never quite flat, and neither is a casting: a slight belly lets the light run
+// across it, and sand leaves small pits that glitter from close up.
 const NORMALS = {
+  plate: /* glsl */ `
+    if (vFacing.y > 0.5) {
+      // Turned against each other, or the lattice of the noise would show.
+      vec2 sand = mat2(0.8, -0.6, 0.6, 0.8) * vGrain.xz * 97.0;
+      vec2 fine = mat2(0.39, -0.92, 0.92, 0.39) * vGrain.xz * 171.0;
+      vec2 pit = vec2(cloud(sand) + cloud(fine), cloud(sand.yx + 40.0) + cloud(fine.yx + 71.0)) * 0.5 - 0.5;
+      pit *= 1.0 - smoothstep(0.25, 0.8, fwidth(vGrain.x) * 97.0);
+      vec2 belly = vec2(vGrain.x * 0.13, (vGrain.z + 3.4) * 0.07) + (vec2(cloud(vGrain.xz * 1.6), cloud(vGrain.zx * 1.6 + 9.0)) - 0.5) * 0.08;
+      normal = normalize(normal + mat3(viewMatrix) * vec3(belly.x + pit.x * 0.1, 0.0, belly.y + pit.y * 0.1));
+    }`,
   brass: /* glsl */ `
     normal = normalize(normal + mat3(viewMatrix) * vec3(vGrain.x * 0.42, (vGrain.y - 0.92) * 0.8, 0.0));`,
 };

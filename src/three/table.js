@@ -56,7 +56,24 @@ const COLOUR = /* glsl */ `
 
 // Shadows on the table are as strong as uCast says: the turntable is lit from behind, and the
 // dark in front of it would swallow the table's edge of light.
-const SHADED = ShaderChunk.lights_fragment_begin.replace(/\? getShadow\(/g, '? 1.0 - uCast + uCast * getShadow(');
+const SHADED = ShaderChunk.lights_fragment_begin.replace(/\? getShadow\(/g, '? 1.0 - uCast + uCast * softShadow(');
+// A shadow loses its outline the further it falls from the thing that throws it. Everything
+// here stands on the table, so the distance to the nearest foot will do.
+const SOFT = /* glsl */ `
+#ifdef SHADOWMAP_TYPE_PCF
+float beyond(vec4 box) { return length(max(max(box.xy - vTop, vTop - box.zw), 0.0)); }
+float softShadow(sampler2DShadow map, vec2 size, float strength, float bias, float radius, vec4 at) {
+  at.xyz /= at.w;
+  at.z += bias;
+  if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0 || at.z > 1.0 || uCast < 0.001) return 1.0;
+  float spread = (radius + 62.0 * smoothstep(0.0, 2.2, min(beyond(uFoot[0]), beyond(uFoot[1])))) / size.x;
+  float phi = interleavedGradientNoise(gl_FragCoord.xy) * 6.2831853;
+  float open = 0.0;
+  for (int i = 0; i < 8; i++) open += texture(map, vec3(at.xy + vogelDiskSample(i, 8, phi) * spread, at.z));
+  return mix(1.0, open / 8.0, strength);
+}
+#endif
+`;
 
 // `spots`: two of { at: [x, z], reach, foot: [x0, z0, x1, z1] }; light(0) leaves only the first lit.
 export function createTable(y, spots) {
@@ -74,6 +91,7 @@ export function createTable(y, spots) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTop = (modelMatrix * vec4(position, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
+      .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${SOFT}`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat lit = 1.0 - (1.0 - pool(0)) * (1.0 - pool(1));\nif (lit < 0.003) discard;')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${COLOUR}`)
       .replace('#include <lights_fragment_begin>', SHADED)

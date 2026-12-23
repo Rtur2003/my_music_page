@@ -62,8 +62,12 @@ export default function Hero() {
           .fromTo(`.${styles.record}`, { rotation: 0 }, { rotation: 95, duration: 1 }, 0)
           .fromTo(`.${styles.cue}`, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.22 }, 0.62)
           .to({}, { duration: 0.16 });
-        // The camera leaves for the crate: the caption of the needle stays behind.
-        gsap.fromTo(`.${styles.cueBody}`, { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'bottom 98%', end: 'bottom 82%', scrub: true } });
+        // The caption of the needle goes before the camera leaves for the crate (Crate.jsx), on the spot.
+        // The words first, then the shade that keeps the deck from showing through them.
+        gsap.timeline({ scrollTrigger: { trigger: rootRef.current, start: 'bottom bottom', end: 'bottom 90%', scrub: true, invalidateOnRefresh: true }, defaults: { ease: 'none' } })
+          .fromTo(`.${styles.cueBody}`, { y: 0 }, { y: () => window.innerHeight * 0.1, duration: 1 }, 0)
+          .fromTo(`.${styles.cueBody} > *`, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.55 }, 0)
+          .fromTo(`.${styles.cueBody}`, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.5 }, 0.5);
       });
       return () => media.revert();
     },

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import * as engine from '../player/engine';
-import { createStage } from './stage';
+import { createStage, smooth } from './stage';
 import { createDeck, loadDeck } from './deck';
 import { createCrate, CRATE_AT, loadCrate } from './crate';
 import { createTable } from './table';
@@ -10,6 +10,7 @@ import { ease } from './crateMotion';
 // the same table. The camera goes from one to the other, and records do as well.
 const TABLE = -0.88; // where the feet of the turntable end
 const [CRATE_X, , CRATE_Z] = CRATE_AT;
+const GRASP = 0.17; // seconds a hand needs to take hold of the record once the arm is out of its way
 const FLOWN = 0.35; // from here on, the way to the crate shows it well enough to see a record leave
 
 // The light over the turntable, and the one over the crate: a looser shadow there keeps
@@ -105,7 +106,12 @@ export async function createRoom(canvas, { onLost, ...hands }) {
   // The light goes along, and the crate is only there while it can come into the picture.
   function light() {
     const t = atEnd || !crate ? 0 : ease(wayShown);
-    if (crate && crate.group.visible !== t > 0) crate.show(t > 0);
+    if (crate) {
+      crate.lend(deck.sleeve.there ? deck.sleeve : null, 1 - smooth(0.02, 0.8, t));
+      const on = !atEnd && (t > 0 || (crate.group.visible && deck.sleeve.there && crate.lent < 1));
+      if (crate.group.visible !== on) crate.show(on);
+      deck.takeSleeve(on);
+    }
     if (Math.abs(t - lit) < 0.0005) return;
     lit = t;
     const [a, b] = [SUN.deck, SUN.crate];
@@ -131,7 +137,8 @@ export async function createRoom(canvas, { onLost, ...hands }) {
     aside += Math.sign(turned - aside) * Math.min(Math.abs(turned - aside), still ? 1 : dt / 1.1);
     light();
     const moving = [deck.update(dt), crate?.update(dt), !still && wayShown !== way, aside !== turned];
-    if (change && !change.cleared && crate.asks && deck.isClear) {
+    if (change && !change.cleared && crate.asks && deck.isClear) change.free = (change.free ?? 0) + dt;
+    if (change?.free > GRASP && !change.cleared) {
       change.cleared = true;
       deck.lift();
       crate.takeBack();

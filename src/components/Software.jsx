@@ -16,7 +16,7 @@ export default function Software() {
         <span>{TRACKS.length} {en ? 'projects' : 'proje'}</span>
       </div>
       <div className={styles.copy}>
-        <p>{en ? 'Open-source projects on sound and AI. The code is on GitHub.' : 'Ses ve yapay zekâ üzerine açık kaynak projeler. Kodları GitHub’da.'}</p>
+        <p>{en ? 'Projects on sound and AI. Most are open source, with the code on GitHub.' : 'Ses ve yapay zekâ üzerine projeler. Çoğu açık kaynak, kodları GitHub’da.'}</p>
         <div className={styles.links}>
           <a href="https://hasan-arthur-altuntas.xyz" target="_blank" rel="me noopener">
             {en ? 'CrownCode platform' : 'CrownCode platformu'}

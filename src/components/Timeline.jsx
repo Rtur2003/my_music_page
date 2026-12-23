@@ -142,7 +142,7 @@ export default function Timeline({ releases, chosen, current, playing, onSeek, o
       </div>
       <div className={styles.years} role="group" aria-label={en ? 'Go to a year' : 'Yıla git'}>
         {years.map(({ y, x, first }) => (
-          <button key={y} type="button" style={{ left: `${x}%`, width: `${100 / years.length}%` }} onClick={() => seek(first)} disabled={first < 0}>{y}</button>
+          <button key={y} type="button" style={{ left: `${x}%`, width: `${100 / years.length}%` }} onClick={() => seek(first)} disabled={first < 0}><span>{y}</span></button>
         ))}
       </div>
       <p className={styles.key}>

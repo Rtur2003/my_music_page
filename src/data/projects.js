@@ -1,4 +1,4 @@
-// Open-source projects shown under Software and listed in llms.txt. Stars,
+// Projects shown under Software and listed in llms.txt. Stars,
 // language and last push come from GitHub at build time (scripts/sync-repos.js).
 export const TRACKS = [
   {

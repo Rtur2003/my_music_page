@@ -89,7 +89,7 @@
   .title { --size: clamp(34px, 10vw, 56px); }
   .title[data-long] { --size: clamp(24px, 6.6vw, 36px); }
   .title[data-long='very'] { --size: clamp(20px, 5.6vw, 32px); -webkit-line-clamp: 3; line-clamp: 3; }
-  .full { display: none; }
+  .full { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { margin-top: 16px; gap: 10px 18px; }
   .steps { margin-left: auto; }
 }
@@ -98,6 +98,9 @@
   .listen { min-width: 0; padding: 0 16px 0 14px; }
   .actions a { font-size: 13px; }
   .steps button { width: 44px; }
+}
+@media (max-width: 800px) and (max-height: 700px) {
+  .full { display: none; }
 }
 @media (max-width: 374px) {
   .actions { gap: 10px; }

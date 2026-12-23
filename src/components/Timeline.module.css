@@ -38,7 +38,9 @@
   font-variant-numeric: tabular-nums;
   transition: color 0.2s ease;
 }
+.years button:not(:disabled) span { border-bottom: 1px solid var(--color-border-strong); }
 .years button:hover { color: var(--color-text); }
+.years button:hover span { border-color: currentColor; }
 
 .mark {
   position: absolute;

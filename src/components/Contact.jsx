@@ -34,7 +34,7 @@ const CREDITS = [
   },
   {
     role: 'support',
-    links: [{ nameKey: 'contact.supportLink', url: 'https://iyzi.link/AJspVg' }],
+    links: [{ name: 'iyzico', url: 'https://iyzi.link/AJspVg' }],
   },
 ];
 
@@ -59,8 +59,8 @@ export default function Contact() {
           <div key={role} className={styles.credit}>
             <dt>{t(`contact.roles.${role}`)}</dt>
             <dd>
-              {links.map(({ name, nameKey, url }) => (
-                <a key={url} href={url} target="_blank" rel="me noopener">{nameKey ? t(nameKey) : name}</a>
+              {links.map(({ name, url }) => (
+                <a key={url} href={url} target="_blank" rel="me noopener">{name}</a>
               ))}
             </dd>
           </div>

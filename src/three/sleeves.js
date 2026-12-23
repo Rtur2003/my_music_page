@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, DataArrayTexture, InstancedBufferAttribute, InstancedMesh, LinearFilter,
-  LinearMipmapLinearFilter, Matrix4, MeshDepthMaterial, MeshStandardMaterial, RGBAFormat, RGBADepthPacking, SRGBColorSpace,
-  UnsignedByteType, Vector2,
+  LinearMipmapLinearFilter, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Plane, RGBAFormat, RGBADepthPacking, SRGBColorSpace,
+  UnsignedByteType, Vector2, Vector3,
 } from 'three';
 import { picture } from './artwork';
 
@@ -68,7 +68,8 @@ function sleeveGeometry() {
 }
 
 // `body` = thickness and bow, `air` = the gap to the sleeve in front at the foot and at the
-// top, and how far the sleeve has been drawn out. All in scene units.
+// top, and how far the sleeve has been drawn out (ALONE: it stands by itself). All in scene units.
+export const ALONE = 4;
 const VERTEX_PARS = /* glsl */ `
 attribute vec2 part;
 attribute vec2 body;
@@ -130,11 +131,11 @@ const COLOUR = /* glsl */ `
     vec2 edge = min(vCover, 1.0 - vCover) * 315.0;
     float fold = 1.0 - smoothstep(0.0, 1.1, min(edge.x, edge.y));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), fold * 0.1 * cardNoise(vCover * 60.0 + vLayer));
-    // Years in a full crate: the edge of the record rubs through as a pale ring, here more, there less.
+    // Years in a full crate: the edge of the record rubs the ink off in a thin broken ring.
     vec2 off = (vCover - 0.5) * 3.15;
-    float ring = exp(-pow((length(off) - 1.45) / 0.028, 2.0)) + 0.35 * exp(-pow((length(off) - 1.4) / 0.07, 2.0));
-    float worn = smoothstep(0.25, 0.85, cardNoise(off * 1.7 + vLayer * 5.3)) * (0.55 + 0.45 * cardNoise(off * 26.0));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), ring * worn * 0.075);
+    float ring = exp(-pow((length(off) - 1.45) / 0.011, 2.0));
+    float worn = smoothstep(0.45, 0.9, cardNoise(off * 1.7 + vLayer * 5.3)) * smoothstep(0.4, 0.75, cardNoise(off * 22.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.56), ring * worn * 0.04);
   } else if (vPart.x < 1.5) {
     diffuseColor.rgb = mix(art * 0.2, vec3(0.05), 0.7);
   } else {
@@ -170,11 +171,12 @@ reflectedLight.directSpecular *= cardShade;
 `;
 const GLOW = /* glsl */ `
 #include <emissivemap_fragment>
-if (vPart.x < 0.5) totalEmissiveRadiance += diffuseColor.rgb * (0.05 + 0.1 * smoothstep(0.2, 1.8, vAir.z)) * mix(0.3, 1.0, cardShade);
+if (vPart.x < 0.5) totalEmissiveRadiance += diffuseColor.rgb * (0.05 + 0.1 * smoothstep(0.2, 1.8, vAir.z) + 0.2 * smoothstep(2.0, 4.0, vAir.z)) * mix(0.3, 1.0, cardShade);
 `;
 
-// All sleeves of the crate in one draw call. `covers` holds a small cover address per sleeve.
-export function createSleeves(covers, blank) {
+// Sleeves in one draw call. `covers` holds a small cover address per sleeve. What reaches below
+// `floor` is not drawn.
+export function createSleeves(covers, blank, floor) {
   const count = covers.length;
   const geometry = sleeveGeometry();
   const body = new InstancedBufferAttribute(new Float32Array(count * 2), 2);
@@ -198,7 +200,7 @@ export function createSleeves(covers, blank) {
     uSharpness: { value: new Vector2() },
   };
 
-  const material = new MeshStandardMaterial({ name: 'sleeve', roughness: 0.4 });
+  const material = new MeshStandardMaterial({ name: 'sleeve', roughness: 0.4, clippingPlanes: [new Plane(new Vector3(0, 1, 0), -floor)] });
   material.defines = { ...material.defines, USE_UV: '' };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -227,6 +229,19 @@ export function createSleeves(covers, blank) {
   };
   mesh.customDepthMaterial.defines = { USE_UV: '' };
 
+  let ctx = null;
+  function paint(i, from) {
+    if (!ctx) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = COVER;
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    ctx.drawImage(from, 0, 0, COVER, COVER);
+    pixels.set(ctx.getImageData(0, 0, COVER, COVER).data, i * COVER * COVER * 4);
+    art.addLayerUpdate(i);
+    art.needsUpdate = true;
+  }
+
   const matrix = new Matrix4();
   let gone = false;
   return {
@@ -247,23 +262,18 @@ export function createSleeves(covers, blank) {
     },
     fade(slot, value) { uniforms.uSharpness.value.setComponent(slot, value); },
     sharpness: (slot) => uniforms.uSharpness.value.getComponent(slot),
+    paint,
     // Small covers, nearest first, a few at a time so that the page keeps moving.
     async load(order, onStep) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = COVER;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
       for (let at = 0; at < order.length && !gone; at += 4) {
         const batch = order.slice(at, at + 4);
         const pictures = await Promise.all(batch.map((i) => picture(covers[i])));
         if (gone) return;
         batch.forEach((i, k) => {
           if (!pictures[k]) return;
-          ctx.drawImage(pictures[k], 0, 0, COVER, COVER);
+          paint(i, pictures[k]);
           pictures[k].close?.();
-          pixels.set(ctx.getImageData(0, 0, COVER, COVER).data, i * COVER * COVER * 4);
-          art.addLayerUpdate(i);
         });
-        art.needsUpdate = true;
         onStep();
       }
     },

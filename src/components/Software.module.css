@@ -52,7 +52,7 @@ a.track:hover, a.track:focus-visible { border-color: var(--color-border-strong);
 
 .arrow {
   align-self: start;
-  margin-top: 5px;
+  margin-top: 11px;
   color: var(--color-text-muted);
   transition: transform 0.35s var(--ease-out-expo), color 0.35s var(--ease-out-expo);
 }
