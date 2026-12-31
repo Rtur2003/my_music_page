@@ -112,7 +112,7 @@
   .deck::before { left: 50%; width: 88vw; }
   .write { margin-top: min(44svh, 400px); padding-bottom: 40px; }
   .lede { max-width: none; }
-  .email { font-size: min(6.2vw, 3rem); }
+  .email { font-size: 4.4vw; }
   .credits { grid-template-columns: 1fr; }
   .credit { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: baseline; padding: 8px 0; }
 }

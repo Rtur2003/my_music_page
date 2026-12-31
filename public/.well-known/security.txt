@@ -1,4 +1,4 @@
-Contact: mailto:hasannarthurrr@gmail.com
+Contact: mailto:contact@hasan-arthur-altuntas.com.tr
 Expires: 2027-10-20T00:00:00.000Z
 Preferred-Languages: tr, en
 Canonical: https://hasan-arthur-altuntas.com.tr/.well-known/security.txt

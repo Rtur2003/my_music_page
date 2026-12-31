@@ -115,12 +115,16 @@ export async function etchTexture(text, { inner, outer, arc }) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#fff';
-  ctx.font = `420 ${canvas.height * 0.76}px Archivo, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.filter = 'blur(0.6px)';
-  const gap = canvas.height * 0.1;
-  const widths = [...text].map((letter) => ctx.measureText(letter).width + gap);
+  const measure = (size) => {
+    ctx.font = `420 ${canvas.height * 0.76 * size}px Archivo, sans-serif`;
+    return [...text].map((letter) => ctx.measureText(letter).width + canvas.height * 0.1 * size);
+  };
+  // A long line is set smaller, so that its ends are not cut off.
+  const full = measure(1).reduce((sum, width) => sum + width, 0);
+  const widths = measure(Math.min(1, (canvas.width * 0.96) / full));
   let x = (canvas.width - widths.reduce((sum, width) => sum + width, 0)) / 2;
   [...text].forEach((letter, i) => {
     const wave = Math.sin(i * 12.9898) * 43758.5453;
