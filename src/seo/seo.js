@@ -8,7 +8,7 @@ import repos from '../data/repos.json' with { type: 'json' };
 const SITE = 'https://hasan-arthur-altuntas.com.tr';
 const NAME = 'Hasan Arthur Altuntaş';
 const OG_IMAGE = `${SITE}/assets/images/og-image.jpg`;
-const EMAIL = 'hasannarthurrr@gmail.com';
+const EMAIL = 'contact@hasan-arthur-altuntas.com.tr';
 
 const LANGS = {
   tr: { path: '/', htmlLang: 'tr', locale: 'tr_TR', bcp47: 'tr-TR' },

@@ -2,7 +2,7 @@ import { ArrowUp } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext';
 import styles from './Contact.module.css';
 
-const EMAIL = 'hasannarthurrr@gmail.com';
+const EMAIL = 'contact@hasan-arthur-altuntas.com.tr';
 // Read once when the module loads (at build time for the prerendered page).
 const YEAR = new Date().getFullYear();
 
